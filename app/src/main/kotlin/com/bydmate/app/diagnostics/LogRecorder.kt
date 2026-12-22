@@ -432,7 +432,7 @@ class LogRecorder internal constructor(
         private val LOGCAT_ARGS = arrayOf(
             "logcat", "-v", "time",
             "-s", "BootReceiver:*",
-            "TrackingService:*", "TripTracker:*",
+            "TrackingService:*", "TripTracker:*", "DriveStyle:*",
             "HistoryImporter:*", "EnergyDataReader:*",
             "AutoserviceClient:*", "AdbOnDevice:*",
             "IternioTelemetryClient:*", "BatteryHealthRepository:*",
