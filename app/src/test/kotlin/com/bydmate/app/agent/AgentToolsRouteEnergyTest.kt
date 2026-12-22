@@ -129,6 +129,27 @@ class AgentToolsRouteEnergyTest {
         assertTrue(ee.has("warning"))
     }
 
+    @Test fun `worn battery - arrival soc uses the effective capacity and enough follows the range`() = runTest {
+        NavGuidanceHub.update(
+            NavGuidance(
+                maneuverGaode = 2, distanceMeters = 300, road = "тест",
+                etaSeconds = 600, totalDistMeters = 50_000,
+            ),
+            NavGuidanceHub.Source.A11Y,
+            nowMs = 1_000_000_000_000L,
+        )
+        val t = tools()
+        every { gate.vehicleSnapshot() } returns AgentToolsReadTest.snapshot(soc = 20, totalElec = 1234.5)
+        // 9.0 kWh needed, 10.0 left in a 50 kWh pack: 2% on arrival, but 45 km of range to the BMS cutoff
+        coEvery { range.estimateDetailed(20, 1234.5) } returns RangeEstimate(
+            rangeKm = 45.0, avgKwhPer100 = 18.0, capacityKwh = 62.5, remainingKwh = 10.0, effectiveCapacityKwh = 50.0,
+        )
+        val ee = JSONObject(t.execute(AgentToolCall("1", "get_route_info", "{}"))).getJSONObject("energy_estimate")
+        assertEquals(2, ee.getInt("soc_at_arrival_percent"))
+        assertFalse(ee.getBoolean("enough"))
+        assertTrue(ee.has("warning"))
+    }
+
     @Test fun `no energy_estimate when hub inactive and no screen distance`() = runTest {
         // Give routeInfo something to work with (notification only, no hub, no screen)
         NaviRouteHolder.update(

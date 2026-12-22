@@ -188,7 +188,7 @@
     <string name="settings_range_calc_method_label">Método de cálculo</string>
     <string name="settings_range_calc_auto">Automático</string>
     <string name="settings_range_calc_manual">Manual</string>
-    <string name="settings_range_calc_method_desc">\"Automático\" usa o histórico de viagens e o consumo atual. \"Manual\" usa a sua própria tabela de consumo em função da temperatura da bateria.</string>
+    <string name="settings_range_calc_method_desc">\"Automático\" usa o consumo das suas viagens anteriores a velocidade e temperatura exterior semelhantes, corrigido pelo desgaste da bateria (SoH). \"Manual\" usa a sua própria tabela de consumo em função da temperatura da bateria.</string>
     <string name="settings_range_calc_edit_table_button">Tabela de consumo</string>
     <string name="settings_range_calc_edit_table_desc">5 pontos: temperatura da bateria → consumo (e, opcionalmente, a autonomia com 100% de carga)</string>
     <string name="range_table_dialog_title">Tabela de consumo por temperatura da bateria</string>

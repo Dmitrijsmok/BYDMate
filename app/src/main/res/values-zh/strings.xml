@@ -96,7 +96,7 @@
     <string name="settings_range_calc_method_label">计算方法</string>
     <string name="settings_range_calc_auto">自动</string>
     <string name="settings_range_calc_manual">手动</string>
-    <string name="settings_range_calc_method_desc">“自动”：按行程历史和当前能耗计算。“手动”：按您自己的能耗表，随电池温度变化。</string>
+    <string name="settings_range_calc_method_desc">“自动”：按您以往车速和车外温度相近的行程能耗计算，并计入电池衰减（SoH）。“手动”：按您自己的能耗表，随电池温度变化。</string>
     <string name="settings_range_calc_edit_table_button">能耗表</string>
     <string name="settings_range_calc_edit_table_desc">5 个点：电池温度 → 能耗（可选：100% 电量下的续航里程）</string>
     <string name="range_table_dialog_title">按电池温度的能耗表</string>

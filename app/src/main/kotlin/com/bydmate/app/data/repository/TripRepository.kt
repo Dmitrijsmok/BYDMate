@@ -10,6 +10,7 @@ import com.bydmate.app.data.local.entity.TripTombstoneEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -141,6 +142,12 @@ class TripRepository @Inject constructor(
         val kwh = pick.kwhConsumed ?: return null
         if (km <= 0.0) return null
         return kwh / km * 100.0
+    }
+
+    /** Trips with a known energy use over the last [days] days, for the learned range model. */
+    suspend fun getEnergyTrips(days: Long): List<TripEntity> {
+        val now = System.currentTimeMillis()
+        return tripDao.getWithEnergyInRange(from = now - TimeUnit.DAYS.toMillis(days), to = Long.MAX_VALUE)
     }
 
     private fun invalidateEmaCache() {

@@ -139,4 +139,22 @@ class LiveTripBufferTest {
         assertEquals(5.0, b.sessionKm(), 0.001)
         assertEquals(20.0, b.avgOverLastKm(10.0)!!, 0.01)
     }
+
+    @Test fun `average speed covers stops and needs the first kilometre`() = runBlocking {
+        var now = 0L
+        val b = LiveTripBuffer { now }
+        b.onSample(1000.0, 500.0, 1L)
+        assertNull(b.avgSpeedKmh())
+        now = 60_000L
+        b.onSample(1000.9, 500.1, 1L)
+        assertNull(b.avgSpeedKmh())
+        now = 6 * 60_000L // 5 km in 6 minutes
+        b.onSample(1005.0, 501.0, 1L)
+        assertEquals(50.0, b.avgSpeedKmh()!!, 1e-9)
+        now = 12 * 60_000L // standing for 6 more minutes
+        b.onSample(1005.0, 501.1, 1L)
+        assertEquals(25.0, b.avgSpeedKmh()!!, 1e-9)
+        b.onSample(1005.0, 501.1, null)
+        assertNull(b.avgSpeedKmh())
+    }
 }

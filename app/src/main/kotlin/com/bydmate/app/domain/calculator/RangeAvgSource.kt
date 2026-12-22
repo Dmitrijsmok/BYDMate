@@ -5,7 +5,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Consumption source for RangeCalculator. Blends:
+ * Consumption source for RangeCalculator until [LearnedConsumptionSource] has enough trips. Blends:
  *   - historical: weighted avg of last 3 completed trips (via TripRepository),
  *     50/30/20 weights, minKm=3, fallback 18 kWh/100km.
  *   - live: avg over last [LIVE_WINDOW_KM] km of current session (via LiveTripBuffer).

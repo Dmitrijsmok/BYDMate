@@ -22,7 +22,10 @@ import javax.inject.Singleton
  * within seconds; range falls back to historical-only meanwhile.
  */
 @Singleton
-class LiveTripBuffer @Inject constructor() {
+class LiveTripBuffer(private val nowMs: () -> Long) {
+    // Monotonic: the head unit's wall clock jumps when it syncs after boot.
+    @Inject constructor() : this({ System.nanoTime() / 1_000_000 })
+
     private data class Sample(val mileage: Double, val totalElec: Double, val timestamp: Long)
 
     private val samples = ArrayDeque<Sample>()
@@ -54,7 +57,7 @@ class LiveTripBuffer @Inject constructor() {
                 samples.clear()
             }
         }
-        samples.addLast(Sample(mileage, totalElec, System.currentTimeMillis()))
+        samples.addLast(Sample(mileage, totalElec, nowMs()))
         while (samples.size > MAX_SAMPLES) samples.removeFirst()
     }
 
@@ -66,6 +69,17 @@ class LiveTripBuffer @Inject constructor() {
     suspend fun sessionKm(): Double = mutex.withLock {
         if (samples.size < 2) return@withLock 0.0
         (samples.last().mileage - samples.first().mileage).coerceAtLeast(0.0)
+    }
+
+    /**
+     * Average speed (km/h, stops included) over the buffered part of the current session.
+     * Null in the first [MIN_SPEED_KM] km, where a few seconds decide the figure.
+     */
+    suspend fun avgSpeedKmh(): Double? = mutex.withLock {
+        if (samples.size < 2) return@withLock null
+        val km = samples.last().mileage - samples.first().mileage
+        val hours = (samples.last().timestamp - samples.first().timestamp) / 3_600_000.0
+        if (km < MIN_SPEED_KM || hours <= 0.0) null else km / hours
     }
 
     suspend fun sampleCount(): Int = mutex.withLock { samples.size }
@@ -96,5 +110,6 @@ class LiveTripBuffer @Inject constructor() {
         const val MAX_SAMPLES = 1000
         const val MIN_VALID_MILEAGE_KM = 1.0
         const val MAX_VALID_JUMP_KM = 100.0
+        const val MIN_SPEED_KM = 1.0
     }
 }

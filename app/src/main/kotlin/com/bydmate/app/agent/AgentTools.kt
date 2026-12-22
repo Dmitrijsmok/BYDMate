@@ -1725,14 +1725,14 @@ class AgentTools @Inject constructor(
             if (routeEst != null && routeEst.capacityKwh > 0 && routeEst.avgKwhPer100 > 0
                 && remainingRouteKm != null && remainingRouteKm > 0) {
                 val needed = remainingRouteKm * routeEst.avgKwhPer100 / 100.0
-                val socAtArrival = (routeEst.remainingKwh - needed) / routeEst.capacityKwh * 100.0
+                val socAtArrival = (routeEst.remainingKwh - needed) / routeEst.effectiveCapacityKwh * 100.0
                 put("energy_estimate", org.json.JSONObject().apply {
                     put("remaining_km", (remainingRouteKm * 10).roundToInt() / 10.0)
                     put("avg_consumption_kwh_100km", (routeEst.avgKwhPer100 * 10).roundToInt() / 10.0)
                     put("energy_needed_kwh", (needed * 10).roundToInt() / 10.0)
                     put("battery_now_kwh", (routeEst.remainingKwh * 10).roundToInt() / 10.0)
                     put("soc_at_arrival_percent", socAtArrival.roundToInt().coerceIn(0, 100))
-                    put("enough", routeEst.remainingKwh >= needed)
+                    put("enough", routeEst.rangeKm >= remainingRouteKm)
                     if (socAtArrival < 10.0) put("warning",
                         "на финише останется меньше 10 процентов батареи, предупреди водителя")
                     put("note", "расход средний по данным приложения, оценка примерная")

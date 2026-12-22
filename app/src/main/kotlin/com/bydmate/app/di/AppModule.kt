@@ -31,6 +31,8 @@ import com.bydmate.app.data.loop.SharedAdaptiveLoop
 import com.bydmate.app.data.nativestack.ParsReader
 import com.bydmate.app.data.trips.TripRecorder
 import com.bydmate.app.domain.calculator.OdometerConsumptionBuffer
+import com.bydmate.app.domain.calculator.LearnedConsumptionSource
+import com.bydmate.app.domain.calculator.LiveTripBuffer
 import com.bydmate.app.domain.calculator.RangeAvgSource
 import com.bydmate.app.domain.calculator.ManualRangeCalculator
 import com.bydmate.app.domain.calculator.RangeCalculator
@@ -496,8 +498,23 @@ object AppModule {
 
     @Provides
     @Singleton
+    fun provideLearnedConsumptionSource(
+        tripRepository: com.bydmate.app.data.repository.TripRepository,
+        liveTripBuffer: LiveTripBuffer,
+    ): LearnedConsumptionSource = LearnedConsumptionSource(
+        tripsProvider = { tripRepository.getEnergyTrips(LearnedConsumptionSource.HISTORY_DAYS) },
+        sessionSpeedProvider = { liveTripBuffer.avgSpeedKmh() },
+        exteriorTempProvider = { com.bydmate.app.service.TrackingService.lastData.value?.exteriorTemp },
+        nowMs = { System.nanoTime() / 1_000_000 },
+    )
+
+    @Provides
+    @Singleton
+    @Suppress("LongParameterList") // one parameter per input of the estimate
     fun provideRangeCalculator(
         rangeAvgSource: RangeAvgSource,
+        learnedConsumptionSource: LearnedConsumptionSource,
+        batteryHealthRepository: com.bydmate.app.data.repository.BatteryHealthRepository,
         settingsRepository: SettingsRepository,
         socInterpolator: SocInterpolator,
         manualRangeCalculator: ManualRangeCalculator,
@@ -508,6 +525,8 @@ object AppModule {
         manualCalculator = manualRangeCalculator,
         methodProvider = { settingsRepository.getRangeCalcMethod() },
         manualTableProvider = { settingsRepository.getManualRangeTable() },
+        learnedProvider = { learnedConsumptionSource.current() },
+        sohProvider = { batteryHealthRepository.getLast()?.sohPercent },
     )
 
     @Provides

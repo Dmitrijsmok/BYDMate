@@ -1210,9 +1210,12 @@ class TrackingService : Service(), LocationListener {
             return
         }
         val carry = socInterpolator.carryOver(totalElecKwh, soc)
-        Log.d(TAG, "range: avg=${"%.1f".format(estimate.avgKwhPer100)} " +
+        // INFO: R8 strips Log.d from the release build.
+        Log.i(TAG, "range: avg=${"%.1f".format(estimate.avgKwhPer100)} " +
             "carry=${"%.3f".format(carry)} remainingKwh=${"%.2f".format(estimate.remainingKwh)} " +
-            "rangeKm=${"%.1f".format(estimate.rangeKm)} soc=$soc")
+            "rangeKm=${"%.1f".format(estimate.rangeKm)} " +
+            "low=${estimate.lowKm?.let { "%.0f".format(it) } ?: "—"} high=${estimate.highKm?.let { "%.0f".format(it) } ?: "—"} " +
+            "bucket=${estimate.bucket ?: "—"} soc=$soc")
     }
 
     /**
