@@ -69,6 +69,37 @@ class ForkUpdateTest {
         assertNull(checker("""{"tag_name":"v0.0.1"}""").checkForUpdate(context, true))
     }
 
+    private fun installedVersion(version: String) {
+        shadowOf(context.packageManager).getInternalMutablePackageInfo(context.packageName).versionName = version
+    }
+
+    private fun ciRelease(version: String, build: Int): String {
+        val url = "https://github.com/Dmitrijsmok/BYDMate/releases/download/v$version-b$build/BYDMate-dilink3-v$version.apk"
+        return """{"tag_name":"v$version-b$build","assets":[
+            {"name":"BYDMate-dilink3-v$version.apk","browser_download_url":"$url"}]}"""
+    }
+
+    @Test fun `CI release tag with a build suffix is newer than the installed patch version`() = runTest {
+        installedVersion("1.2.7")
+        val update = checker(ciRelease("1.2.8", 187)).checkForUpdate(context, true)
+        assertEquals("1.2.8", update?.version)
+        assertEquals(
+            "https://github.com/Dmitrijsmok/BYDMate/releases/download/v1.2.8-b187/BYDMate-dilink3-v1.2.8.apk",
+            update?.downloadUrl,
+        )
+    }
+
+    @Test fun `CI release asset is found by the version without the build suffix`() = runTest {
+        installedVersion("1.2.7")
+        assertEquals("2.0.0", checker(ciRelease("2.0.0", 200)).checkForUpdate(context, true)?.version)
+    }
+
+    @Test fun `CI release of the installed or an older version is not offered`() = runTest {
+        installedVersion("1.2.8")
+        assertNull(checker(ciRelease("1.2.8", 187)).checkForUpdate(context, true))
+        assertNull(checker(ciRelease("1.2.7", 185)).checkForUpdate(context, true))
+    }
+
     @Test fun `legacy fork asset alone is not selected`() = runTest {
         val json = """{"tag_name":"v99.0.0","assets":[{"name":"DiLink3Friendly-v99.0.0.apk",
             "browser_download_url":"https://github.com/Dmitrijsmok/BYDMate/releases/download/v99.0.0/DiLink3Friendly-v99.0.0.apk"}]}"""

@@ -31,6 +31,7 @@ class UpdateChecker @Inject constructor(
         private const val KEY_AUTO_CHECK = "auto_check_enabled"
         private const val KEY_LAST_SEEN_VERSION = "last_seen_version"
         private const val CHECK_INTERVAL_MS = 10 * 60 * 1000L // 10 minutes (protects only against repeated launches within one session)
+        private val CI_BUILD_SUFFIX = Regex("-b\\d+$")
 
         fun isAutoCheckEnabled(context: Context): Boolean =
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -80,7 +81,7 @@ class UpdateChecker @Inject constructor(
         }
 
         val json = JSONObject(body)
-        val tagName = json.optString("tag_name", "").removePrefix("v")
+        val tagName = json.optString("tag_name", "").removePrefix("v").replace(CI_BUILD_SUFFIX, "")
         val currentVersion = getAppVersion(context)
 
         if (tagName.isEmpty()) throw Exception("Нет tag_name в ответе GitHub")
