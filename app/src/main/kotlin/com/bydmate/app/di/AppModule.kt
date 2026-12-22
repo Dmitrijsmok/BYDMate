@@ -424,6 +424,26 @@ object AppModule {
         }
     }
 
+    /** Driving style scores for the learned range model. */
+    internal val MIGRATION_25_26 = object : Migration(25, 26) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS drive_styles (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    start_ts INTEGER NOT NULL,
+                    end_ts INTEGER NOT NULL,
+                    anticipation INTEGER NOT NULL,
+                    smoothness INTEGER NOT NULL,
+                    speed_discipline INTEGER NOT NULL,
+                    consistency INTEGER NOT NULL,
+                    traffic TEXT NOT NULL,
+                    terrain TEXT NOT NULL
+                )
+            """.trimIndent())
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_drive_styles_start_ts ON drive_styles(start_ts)")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase {
@@ -439,7 +459,7 @@ object AppModule {
 
     /** Every production migration: the app database and a restored archive of an older schema share them. */
     fun withMigrations(builder: RoomDatabase.Builder<AppDatabase>): RoomDatabase.Builder<AppDatabase> =
-        builder.addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25)
+        builder.addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26)
 
     @Provides fun provideTripDao(db: AppDatabase): TripDao = db.tripDao()
     @Provides fun provideTripPointDao(db: AppDatabase): TripPointDao = db.tripPointDao()
@@ -472,6 +492,9 @@ object AppModule {
         db.counterSnapshotDao()
 
     @Provides
+    fun provideDriveStyleDao(db: AppDatabase): com.bydmate.app.data.local.dao.DriveStyleDao = db.driveStyleDao()
+
+    @Provides
     @Singleton
     fun provideOdometerConsumptionBuffer(
         dao: OdometerSampleDao,
@@ -500,12 +523,17 @@ object AppModule {
     @Singleton
     fun provideLearnedConsumptionSource(
         tripRepository: com.bydmate.app.data.repository.TripRepository,
+        driveStyleDao: com.bydmate.app.data.local.dao.DriveStyleDao,
         liveTripBuffer: LiveTripBuffer,
     ): LearnedConsumptionSource = LearnedConsumptionSource(
         tripsProvider = { tripRepository.getEnergyTrips(LearnedConsumptionSource.HISTORY_DAYS) },
+        stylesProvider = {
+            driveStyleDao.getSince(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(LearnedConsumptionSource.HISTORY_DAYS))
+        },
         sessionSpeedProvider = { liveTripBuffer.avgSpeedKmh() },
         exteriorTempProvider = { com.bydmate.app.service.TrackingService.lastData.value?.exteriorTemp },
         nowMs = { System.nanoTime() / 1_000_000 },
+        wallMs = System::currentTimeMillis,
     )
 
     @Provides

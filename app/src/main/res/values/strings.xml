@@ -194,7 +194,7 @@
     <string name="settings_range_calc_method_label">Метод расчёта</string>
     <string name="settings_range_calc_auto">Авто</string>
     <string name="settings_range_calc_manual">Ручной</string>
-    <string name="settings_range_calc_method_desc">«Авто» — по расходу ваших прошлых поездок с похожей скоростью и температурой за бортом, с учётом износа батареи (SoH). «Ручной» — по вашей таблице расхода в зависимости от температуры батареи.</string>
+    <string name="settings_range_calc_method_desc">«Авто» — по расходу ваших прошлых поездок с похожей скоростью, температурой за бортом и стилем вождения, с учётом износа батареи (SoH). «Ручной» — по вашей таблице расхода в зависимости от температуры батареи.</string>
     <string name="settings_range_calc_edit_table_button">Таблица расхода</string>
     <string name="settings_range_calc_edit_table_desc">5 точек: температура батареи → расход (и, опционально, запас хода на 100% заряда)</string>
     <string name="range_table_dialog_title">Таблица расхода по температуре батареи</string>

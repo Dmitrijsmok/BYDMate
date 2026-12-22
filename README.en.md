@@ -613,7 +613,9 @@ The number on the right is the current trip's consumption in kWh/100km. It is th
 
 **When parked** (ignition off) the widget shows the average consumption of the last completed trip, the same value it showed at its last moment.
 
-**Range** `~N km` is figured with the model from OverDrive. Trips of the last year (longer than 0.5 km) are grouped by average speed (below 40, 40-80, above 80 km/h) and outside temperature (below 10, 10-25, above 25 °C), and each group has its average consumption. The forecast uses the group that fits the current trip: its average speed so far and the temperature now; when parked and in the first kilometer that is the city group. If the group has fewer than 3 trips, trips at the same speed and another temperature are added (at a weight of 0.3), then all trips at that speed, then all trips.
+**Range** `~N km` is figured with the model from OverDrive. Trips of the last year (longer than 0.5 km) are grouped by average speed (below 40, 40-80, above 80 km/h), outside temperature (below 10, 10-25, above 25 °C) and driving style (score below 40, 40-70, above 70), and each group has its average consumption. The forecast uses the group that fits the current trip: its average speed so far, the temperature now and your average style score of the last 30 days; when parked and in the first kilometer that is the city group. If the group has fewer than 3 trips, trips at the same speed and temperature in another style (at a weight of 0.5) and in the same style at another temperature (at a weight of 0.3) are added, then all trips at that speed, then all trips.
+
+The style score, 0 to 100 (100 is best), is the mean of five: coasting without pedals, pedal smoothness, steady speed, consumption and consistency. It is worked out once a second from the pedals and the speed, with allowance for traffic jams, highways and terrain. Trips recorded before this feature, and cars that do not report the pedals, have no score and count as the middle style.
 
 The energy in the battery is corrected by the SoH recorded at the last charge. The last 2% of charge is not part of the range (the BMS does not give it out), and below 5% the forecast falls faster. While there are fewer than 3 trips with known consumption, the previous scheme is used: the last trips plus the current one, or 18 kWh/100km on a new install.
 
@@ -1405,7 +1407,7 @@ Common cases:
 - **@RBGboost**: reverse-engineered the factory HUD's SOME/IP protocol and built the original YandexHUD implementation. Yandex Navigator guidance on the head-up display in BYDMate is his code and his achievement. You can thank him on Telegram: [@RBGboost](https://t.me/RBGboost)
 - **[byd-turnsignal-cameraview](https://github.com/sunlixWhyNotAvailable/byd-turnsignal-cameraview)** by sunlixWhyNotAvailable: open research into the DiLink camera and window interfaces that the turn-signal blind-spot camera feature is built on. The BYDMate implementation is written from scratch, but this research saved weeks of reverse engineering, thank you!
 - **[denza-lab](https://github.com/xor777/denza-lab)** by xor777 (MIT licence): the way to read the car modules' fault codes and parse their answers. The manual scan in the "Diagnostics" card is built on his research and code.
-- **[OverDrive](https://github.com/yash-srivastava/Overdrive-release)** by Yash Srivastava (MIT licence): the model of the automatic range calculation, with consumption by trip groups, SoH and the BMS cutoff.
+- **[OverDrive](https://github.com/yash-srivastava/Overdrive-release)** by Yash Srivastava (MIT licence): the model of the automatic range calculation, with consumption by trip groups, the driving style score, SoH and the BMS cutoff.
 - **[danijar2000](https://github.com/danijar2000)**: fix for 2GIS's projection to the cluster (2GIS used to quit when its task moved to the cluster display)
 
 ---

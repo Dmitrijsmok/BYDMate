@@ -187,7 +187,7 @@
     <string name="settings_range_calc_method_label">Calculation method</string>
     <string name="settings_range_calc_auto">Auto</string>
     <string name="settings_range_calc_manual">Manual</string>
-    <string name="settings_range_calc_method_desc">\"Auto\" uses the consumption of your past trips at a similar speed and outside temperature, corrected for battery wear (SoH). \"Manual\" uses your own battery-temperature-based consumption table.</string>
+    <string name="settings_range_calc_method_desc">\"Auto\" uses the consumption of your past trips at a similar speed, outside temperature and driving style, corrected for battery wear (SoH). \"Manual\" uses your own battery-temperature-based consumption table.</string>
     <string name="settings_range_calc_edit_table_button">Consumption table</string>
     <string name="settings_range_calc_edit_table_desc" formatted="false">5 points: battery temperature → consumption (and optionally range at 100% charge)</string>
     <string name="range_table_dialog_title">Battery temperature consumption table</string>

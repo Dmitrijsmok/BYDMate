@@ -45,6 +45,10 @@ internal object BackupFixtures {
         db.execSQL("INSERT INTO trip_points (trip_id, timestamp, lat, lon) VALUES ($id, 1001, 53.9, 27.5)")
         db.execSQL("INSERT INTO trip_tombstones (byd_id) VALUES ($id)")
         db.execSQL(
+            "INSERT INTO drive_styles (start_ts, end_ts, anticipation, smoothness, speed_discipline, consistency, " +
+                "traffic, terrain) VALUES (1000, 1900, 60, 70, 80, 50, 'URBAN_FLOW', 'FLAT')"
+        )
+        db.execSQL(
             "INSERT INTO charges (id, start_ts, status, merged_count, cost_manual, detection_source) " +
                 "VALUES ($id, 2000, 'COMPLETED', 0, 0, '$tag')"
         )

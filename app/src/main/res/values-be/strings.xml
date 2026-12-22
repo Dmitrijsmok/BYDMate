@@ -194,7 +194,7 @@
     <string name="settings_range_calc_method_label">Метад разліку</string>
     <string name="settings_range_calc_auto">Аўта</string>
     <string name="settings_range_calc_manual">Ручны</string>
-    <string name="settings_range_calc_method_desc">«Аўта» — па расходзе вашых мінулых паездак з падобнай хуткасцю і тэмпературай за бортам, з улікам зносу батарэі (SoH). «Ручны» — па вашай табліцы расходу ў залежнасці ад тэмпературы батарэі.</string>
+    <string name="settings_range_calc_method_desc">«Аўта» — па расходзе вашых мінулых паездак з падобнай хуткасцю, тэмпературай за бортам і стылем язды, з улікам зносу батарэі (SoH). «Ручны» — па вашай табліцы расходу ў залежнасці ад тэмпературы батарэі.</string>
     <string name="settings_range_calc_edit_table_button">Табліца расходу</string>
     <string name="settings_range_calc_edit_table_desc">5 пунктаў: тэмпература батарэі → расход (і, апцыянальна, запас ходу на 100% зараду)</string>
     <string name="range_table_dialog_title">Табліца расходу па тэмпературы батарэі</string>

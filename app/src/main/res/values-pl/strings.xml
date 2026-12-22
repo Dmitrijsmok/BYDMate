@@ -194,7 +194,7 @@
     <string name="settings_range_calc_method_label">Metoda obliczeń</string>
     <string name="settings_range_calc_auto">Auto</string>
     <string name="settings_range_calc_manual">Ręczna</string>
-    <string name="settings_range_calc_method_desc">„Auto” — na podstawie zużycia z twoich wcześniejszych przejazdów przy podobnej prędkości i temperaturze zewnętrznej, z uwzględnieniem zużycia akumulatora (SoH). „Ręczna” — według twojej tabeli zużycia zależnie od temperatury akumulatora.</string>
+    <string name="settings_range_calc_method_desc">„Auto” — na podstawie zużycia z twoich wcześniejszych przejazdów przy podobnej prędkości, temperaturze zewnętrznej i stylu jazdy, z uwzględnieniem zużycia akumulatora (SoH). „Ręczna” — według twojej tabeli zużycia zależnie od temperatury akumulatora.</string>
     <string name="settings_range_calc_edit_table_button">Tabela zużycia</string>
     <string name="settings_range_calc_edit_table_desc">5 punktów: temperatura akumulatora → zużycie (opcjonalnie także zasięg przy 100% naładowania)</string>
     <string name="range_table_dialog_title">Tabela zużycia według temperatury akumulatora</string>

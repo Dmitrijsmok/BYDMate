@@ -53,8 +53,29 @@ enum class TempBand {
     }
 }
 
-/** One completed trip as the model sees it. [temp] is null when the trip has no outside temperature. */
-data class TripConsumption(val speed: SpeedProfile, val temp: TempBand?, val kwhPerKm: Double) {
+/** Driving style dimension of a bucket: overall score below 40, 40..70, above 70. */
+enum class StyleBracket {
+    LOW, MID, HIGH;
+
+    companion object {
+        fun of(score: Int): StyleBracket = when {
+            score < 40 -> LOW
+            score <= 70 -> MID
+            else -> HIGH
+        }
+    }
+}
+
+/**
+ * One completed trip as the model sees it. [temp] is null when the trip has no outside temperature.
+ * A trip without a style score counts as [StyleBracket.MID], as in OverDrive.
+ */
+data class TripConsumption(
+    val speed: SpeedProfile,
+    val temp: TempBand?,
+    val kwhPerKm: Double,
+    val style: StyleBracket = StyleBracket.MID,
+) {
     companion object {
         private const val MIN_TRIP_KM = 0.5
         private const val MAX_ENGINE_SHARE = 0.05
@@ -62,7 +83,7 @@ data class TripConsumption(val speed: SpeedProfile, val temp: TempBand?, val kwh
         private val SANE_KWH_PER_KM = 0.03..0.8
 
         /** Null when the trip cannot teach the model: too short, no energy, an outlier, driven on the engine. */
-        fun from(trip: TripEntity): TripConsumption? {
+        fun from(trip: TripEntity, styleScore: Int? = null): TripConsumption? {
             val km = trip.distanceKm?.takeIf { it > MIN_TRIP_KM } ?: return null
             val rate = (trip.kwhConsumed ?: return null) / km
             if (rate !in SANE_KWH_PER_KM) return null
@@ -72,7 +93,8 @@ data class TripConsumption(val speed: SpeedProfile, val temp: TempBand?, val kwh
                 ?: trip.endTs?.let { end -> (end - trip.startTs).takeIf { it > 0 }?.let { km / (it / MS_PER_HOUR) } }
                 ?: return null
             val temp = trip.exteriorTemp?.toDouble() ?: trip.tempAvgC ?: trip.exteriorTempEnd?.toDouble()
-            return TripConsumption(SpeedProfile.of(kmh), temp?.let(TempBand::of), rate)
+            val style = styleScore?.let(StyleBracket::of) ?: StyleBracket.MID
+            return TripConsumption(SpeedProfile.of(kmh), temp?.let(TempBand::of), rate, style)
         }
     }
 }
@@ -89,24 +111,25 @@ data class BucketConsumption(
         get() = 2.5 - 1.5 * ((samples - 3.0) / 47.0).coerceIn(0.0, 1.0)
 }
 
-/**
- * Mean consumption of past trips grouped by speed and outside temperature.
- *
- * OverDrive has a third dimension, the driving style score. It comes from pedal telemetry at 5 Hz,
- * which BYDMate does not record; without that telemetry OverDrive scores every trip neutral, so all
- * of them share one style and the dimension selects nothing. It is left out here.
- */
+/** Mean consumption of past trips grouped by speed, outside temperature and driving style. */
 class ConsumptionBuckets(private val trips: List<TripConsumption>) {
 
     /**
      * Fallback chain, each level needs [MIN_SAMPLES] trips: the exact bucket; the exact bucket
-     * blended with the same speed at other temperatures; the speed profile; all trips.
+     * blended with its neighbours, which differ in the style or in the temperature only; the speed
+     * profile; all trips.
      */
-    fun resolve(speed: SpeedProfile, temp: TempBand): BucketConsumption? {
+    fun resolve(speed: SpeedProfile, temp: TempBand, style: StyleBracket): BucketConsumption? {
         val sameSpeed = trips.filter { it.speed == speed }
-        val key = "${speed}_$temp".lowercase()
-        return stats(key, sameSpeed.filter { it.temp == temp }) { 1.0 }
-            ?: stats("$key(blend)", sameSpeed.filter { it.temp != null }) { if (it.temp == temp) 1.0 else NEIGHBOR_WEIGHT }
+        val key = "${speed}_${temp}_$style".lowercase()
+        return stats(key, sameSpeed.filter { it.temp == temp && it.style == style }) { 1.0 }
+            ?: stats("$key(blend)", sameSpeed.filter { it.temp == temp || (it.temp != null && it.style == style) }) {
+                when {
+                    it.temp != temp -> OTHER_TEMP_WEIGHT
+                    it.style != style -> OTHER_STYLE_WEIGHT
+                    else -> 1.0
+                }
+            }
             ?: stats("$speed(profile)".lowercase(), sameSpeed) { 1.0 }
             ?: stats("overall", trips) { 1.0 }
     }
@@ -123,6 +146,7 @@ class ConsumptionBuckets(private val trips: List<TripConsumption>) {
 
     companion object {
         const val MIN_SAMPLES = 3
-        private const val NEIGHBOR_WEIGHT = 0.3
+        private const val OTHER_STYLE_WEIGHT = 0.5
+        private const val OTHER_TEMP_WEIGHT = 0.3
     }
 }

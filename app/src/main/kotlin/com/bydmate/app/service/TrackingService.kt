@@ -95,6 +95,7 @@ class TrackingService : Service(), LocationListener {
     @Inject lateinit var alicePollingManager: AlicePollingManager
     @Inject lateinit var odometerBuffer: OdometerConsumptionBuffer
     @Inject lateinit var liveTripBuffer: LiveTripBuffer
+    @Inject lateinit var driveStyleRecorder: com.bydmate.app.domain.calculator.DriveStyleRecorder
     @Inject lateinit var socInterpolator: SocInterpolator
     @Inject lateinit var rangeCalculator: RangeCalculator
     @Inject lateinit var autoserviceDetector: com.bydmate.app.data.charging.AutoserviceChargingDetector
@@ -983,6 +984,11 @@ class TrackingService : Service(), LocationListener {
             Log.i("FidPush", "push fid=${event.fid} $field=${event.intValue}/${event.doubleValue} applied")
         }
         if (applied) _lastData.value?.let(beltProbeLog::onSnapshot)
+        if (applied && field in com.bydmate.app.domain.calculator.DriveStyleRecorder.PUSH_FIELDS) {
+            _lastData.value?.let {
+                driveStyleRecorder.onSnapshot(it, _sessionStartedAt.value, liveAltitude(), SystemClock.elapsedRealtime())
+            }
+        }
         // A rule that watches this field must not wait for the next poll tick (up to 5 s
         // while parked). Same snapshot and same session id the poll subscriber passes, on
         // serviceScope so the binder callback thread is free the moment the patch lands.
@@ -1384,6 +1390,13 @@ class TrackingService : Service(), LocationListener {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private fun liveAltitude(): com.bydmate.app.domain.calculator.Altitude? =
+        lastLocationFix?.takeIf { it.isLive }?.location?.takeIf { it.hasAltitude() }?.let { fix ->
+            com.bydmate.app.domain.calculator.Altitude(
+                fix.altitude, if (fix.hasVerticalAccuracy()) fix.verticalAccuracyMeters.toDouble() else null,
+            )
+        }
+
     override fun onLocationChanged(location: Location) {
         lastLocationFix = LocationFix(location, isLive = true)
         _lastLocation.value = location
@@ -1563,6 +1576,7 @@ class TrackingService : Service(), LocationListener {
                         totalElec = data.totalElecConsumption,
                         sessionId = sessionId,
                     )
+                    driveStyleRecorder.onPoll(data, sessionId, liveAltitude(), SystemClock.elapsedRealtime(), nowMs)
                     socInterpolator.onSample(
                         soc = data.soc,
                         totalElecKwh = data.totalElecConsumption,
