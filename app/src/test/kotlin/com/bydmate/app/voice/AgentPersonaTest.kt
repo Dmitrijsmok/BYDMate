@@ -54,6 +54,8 @@ class AgentPersonaTest {
         assertTrue(named.contains("Тебя зовут Лео"))
         assertTrue(named.contains("шутку или анекдот"))
         assertTrue(named.contains("сначала выполни"))
+        assertTrue(named.contains("на любые темы"))
+        assertFalse(named.contains("1-2 коротких"))
         val unnamed = AgentPersonaPrompt.block(AgentIdentity("", AgentPersona.NAVIGATOR))
         assertFalse(unnamed.contains("Тебя зовут"))
         assertTrue(unnamed.contains("ХАРАКТЕР:"))

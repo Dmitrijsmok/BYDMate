@@ -437,6 +437,11 @@ The agent has over 30 tools. Example phrases:
 - "Какая погода?" (What's the weather?), "Какая погода в Москве завтра?" (What's the weather in Moscow tomorrow?)
 - "Поищи в интернете, когда выйдет обновление DiLink" (Search the web for when the DiLink update comes out)
 
+**Conversation on any topic**
+- "Почему небо голубое?" (Why is the sky blue?), "Расскажи про Древний Рим" (Tell me about Ancient Rome), "Давай поболтаем" (Let's chat)
+- Commands get a one- or two-phrase reply; conversation gets 2-5 sentences, three at most while driving. News, prices, and other fresh data are searched on the web. The quality of the talk depends on the language model you chose
+- No need to press the button between phrases. If the agent closes after every answer, turn off "Close the agent after a completed command"
+
 **Calls, sentry and system**
 - "Позвони Ивану" (Call Ivan) (calls a contact from the phone book by name, needs contacts access: Settings → Voice agent → "Contacts access"). Before the call the agent shows a confirmation window
 - "Где я?" (Where am I?) (the nearest towns and the distance to them)

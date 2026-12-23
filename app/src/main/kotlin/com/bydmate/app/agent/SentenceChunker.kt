@@ -36,9 +36,16 @@ class SentenceChunker {
             } else if (isMaxLengthBoundary(c, i, start)) {
                 // Some models return long list-like answers with no sentence-ending dot until
                 // the very end. Do not make offline TTS synthesize the entire answer before
-                // playback starts: cut at a safe whitespace boundary.
-                emit(out, start, i)
-                start = i + 1
+                // playback starts: cut at the last comma, where the voice pauses anyway. A cut
+                // between two words of one phrase is audible, so it waits for a longer run.
+                val comma = lastComma(start, i)
+                if (comma >= 0) {
+                    emit(out, start, comma + 1)
+                    start = comma + 1
+                } else if (i - start + 1 >= MAX_CHUNK_WITHOUT_COMMA) {
+                    emit(out, start, i)
+                    start = i + 1
+                }
             }
             i++
         }
@@ -66,10 +73,15 @@ class SentenceChunker {
     private fun isMaxLengthBoundary(c: Char, index: Int, start: Int): Boolean =
         index - start + 1 >= MAX_CHUNK && c.isWhitespace()
 
+    /** The last comma followed by whitespace that leaves at least [MIN_SOFT_CHUNK] chars, or -1. */
+    private fun lastComma(start: Int, end: Int): Int =
+        (end - 1 downTo start + MIN_SOFT_CHUNK - 1).firstOrNull { buf[it] == ',' && buf[it + 1].isWhitespace() } ?: -1
+
     private companion object {
         private val TERMINATORS = setOf('.', '!', '?', '…')
         private val SOFT_TERMINATORS = setOf(';', ':')
         private const val MIN_SOFT_CHUNK = 24
         private const val MAX_CHUNK = 80
+        private const val MAX_CHUNK_WITHOUT_COMMA = 140
     }
 }

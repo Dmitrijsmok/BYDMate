@@ -56,6 +56,36 @@ class SentenceChunkerTest {
     }
 
     @Test
+    fun `long sentence is cut at a comma, not between two words of a phrase`() {
+        val c = SentenceChunker()
+        val text = "Небо голубое, потому что молекулы воздуха сильнее рассеивают короткие синие волны, " +
+            "а красный свет проходит почти прямо. "
+        assertEquals(
+            listOf(
+                "Небо голубое, потому что молекулы воздуха сильнее рассеивают короткие синие волны,",
+                "а красный свет проходит почти прямо.",
+            ),
+            text.flatMap { c.feed(it.toString()) },
+        )
+        assertNull(c.flush())
+    }
+
+    @Test
+    fun `sentence without commas stays whole up to the longer limit`() {
+        val c = SentenceChunker()
+        val text = "Самая высокая гора Солнечной системы находится на Марсе и поднимается почти на двадцать два километра. "
+        assertEquals(listOf(text.trim()), text.flatMap { c.feed(it.toString()) })
+    }
+
+    @Test
+    fun `endless text without punctuation is still cut`() {
+        val c = SentenceChunker()
+        val out = c.feed("слово ".repeat(60))
+        assertEquals(2, out.size)
+        assertEquals("слово ".repeat(60).trim(), (out + listOfNotNull(c.flush())).joinToString(" "))
+    }
+
+    @Test
     fun `flush on empty buffer returns null and resets`() {
         val c = SentenceChunker()
         c.feed("Готово. ")

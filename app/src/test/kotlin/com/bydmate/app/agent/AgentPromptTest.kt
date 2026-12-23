@@ -49,6 +49,13 @@ class AgentPromptTest {
         Rule("driver memory tools: forget_fact", "forget_fact"),
         // Live charger status: the model must not claim a free connector the source does not know,
         // must say "по прямой" and must route to the pick by its coordinates.
+        // The assistant talks about anything, but still checks what changes and leaves the car alone.
+        Rule("conversation: any topic", "на любые темы, не только о машине"),
+        Rule("conversation: no car-only refusal", "Не отказывай словами"),
+        Rule("conversation: changing facts are searched", "проверь через web_search"),
+        Rule("conversation: does not touch the car", "Просто разговор - не повод трогать машину"),
+        Rule("conversation: short while driving", "не длиннее трёх коротких"),
+        Rule("commands stay terse", "максимум 1-2 коротких предложения"),
         Rule("charger answers: tool", "find_chargers"),
         Rule("charger answers: unknown status", "status_known=false"),
         Rule("charger answers: straight-line distance", "\"по прямой\""),
