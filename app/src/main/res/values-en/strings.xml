@@ -1300,12 +1300,16 @@
     <string name="settings_tts_voice_desc_supertonic">New engine, the most natural sound</string>
 
     <!-- TTS: online voices (Wave N) -->
+    <string name="settings_tts_voice_online_gemini_studio_desc">Natural Russian voice · starts speaking before the whole phrase is ready</string>
+    <string name="settings_tts_voice_online_gemini_studio_badge">free key</string>
     <string name="settings_tts_voice_online_gemini_desc">Natural Russian voice · reply starts slightly later than the local voice</string>
     <string name="settings_tts_voice_online_gemini_badge">OpenRouter key</string>
     <string name="settings_tts_voice_online_minimax_desc">Natural Russian voice · reply starts slightly later than the local voice</string>
     <string name="settings_tts_voice_online_minimax_badge">MiniMax key needed</string>
     <string name="settings_tts_online_fallback_hint">Online voices need a network connection; if the service does not answer, the reply is spoken by the local voice</string>
     <string name="tts_online_failed_policy">The online voice is unavailable: the request was refused by the privacy settings of your OpenRouter account (openrouter.ai/settings/privacy).</string>
+    <string name="tts_online_failed_quota">The online voice is unavailable: the request limit is used up.</string>
+    <string name="tts_online_failed_key">The online voice is unavailable: the service did not accept the key.</string>
     <string name="tts_online_failed_other">The online voice did not answer.</string>
     <string name="tts_online_failed_spoken_local">Answering with the local voice.</string>
     <string name="tts_online_failed_silent">The local voice is unavailable, the answer is on screen only.</string>
@@ -1313,6 +1317,7 @@
     <!-- TTS: keys for online voices (Wave N) -->
     <string name="settings_tts_keys_header">Keys for online voices</string>
     <string name="settings_tts_keys_openrouter_hint">The key and model are taken from Integrations → AI connections.</string>
+    <string name="settings_gemini_studio_key_hint">Free key: aistudio.google.com/apikey. The free tier limits the number of requests, and Google may use the reply texts to improve its products.</string>
     <string name="settings_minimax_provider_label">Provider</string>
     <string name="settings_minimax_provider_official">Official</string>
     <string name="settings_minimax_provider_fal">fal.ai</string>

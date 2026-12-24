@@ -142,7 +142,10 @@ class TtsRouter @Suppress("LongParameterList") constructor( // DI-provided lambd
      *  persona's short phrases are synthesized into the cache instead. */
     override fun warmUp() {
         val backend = onlineBackend()
-        if (backend == null) delegate.warmUp() else scope.launch { precache(backend) }
+        when {
+            backend == null -> delegate.warmUp()
+            !backend.limitedRequests -> scope.launch { precache(backend) }
+        }
     }
 
     // One request at a time, in the background: a burst would compete with the driver's first
@@ -392,9 +395,25 @@ class TtsRouter @Suppress("LongParameterList") constructor( // DI-provided lambd
         private var offline: TtsEngine.SpeechQueue? = null
 
         private val synthJob: Job = scope.launch {
-            for (text in pending) {
+            var previous: QueuedSentence? = null
+            var next = pending.receiveCatching().getOrNull()
+            while (next != null) {
+                var text: String = next
+                next = null
+                if (backend.limitedRequests) {
+                    // The rest of the reply arrives while the previous request is synthesized, so
+                    // it goes out as one request instead of one per sentence.
+                    previous?.synthesis?.join()
+                    next = pending.tryReceive().getOrNull()
+                    while (next != null && text.length + next.length < JOINED_MAX_CHARS) {
+                        text = "$text $next"
+                        next = pending.tryReceive().getOrNull()
+                    }
+                }
                 val sentence = if (onlineFailed) OfflineSentence(text) else startSynthesis(text)
+                previous = sentence
                 synthesized.send(sentence)
+                if (next == null) next = pending.receiveCatching().getOrNull()
             }
             synthesized.close()
         }
@@ -570,6 +589,9 @@ class TtsRouter @Suppress("LongParameterList") constructor( // DI-provided lambd
         // so long sentences legitimately take many seconds -- a tight cap here silences
         // every long reply (field defect APK 346: 2s cap killed all long Gemini answers).
         const val SYNTH_TIMEOUT_MS = 18_000L
+
+        // About 15 s of speech: longer text risks SYNTH_TIMEOUT_MS cutting the reply off.
+        internal const val JOINED_MAX_CHARS = 220
 
         // The longest persona phrase is 37 chars; agent replies are longer (median 59).
         internal const val PHRASE_CACHE_MAX_CHARS = 40

@@ -80,6 +80,7 @@ import com.bydmate.app.cluster.VoiceButtonBinding
 import com.bydmate.app.voice.AgentPersona
 import com.bydmate.app.voice.TtsGender
 import com.bydmate.app.voice.TtsVoiceCatalog
+import com.bydmate.app.voice.online.GeminiTtsBackend
 import com.bydmate.app.voice.online.TtsRouter
 import java.util.Locale
 
@@ -422,7 +423,7 @@ internal fun VoiceSettingsContent(
     }
 
     // Voice list: local voices matching the current agent gender, then the online voices
-    // (Gemini via OpenRouter, MiniMax). Selecting any row sets tts_source.
+    // (Gemini via AI Studio or OpenRouter, MiniMax). Selecting any row sets tts_source.
     val currentGender = if (state.agentGender == "f") TtsGender.FEMALE else TtsGender.MALE
     Card(
         shape = RoundedCornerShape(12.dp),
@@ -433,6 +434,14 @@ internal fun VoiceSettingsContent(
             TtsVoiceCatalog.byGender(currentGender).forEach { voice ->
                 TtsVoiceRow(voice = voice, state = state, viewModel = viewModel)
             }
+            OnlineTtsVoiceRow(
+                id = GeminiTtsBackend.ID,
+                label = "Gemini · AI Studio",
+                description = stringResource(R.string.settings_tts_voice_online_gemini_studio_desc),
+                badge = stringResource(R.string.settings_tts_voice_online_gemini_studio_badge),
+                enabled = state.geminiTtsKeySet,
+                state = state, viewModel = viewModel,
+            )
             OnlineTtsVoiceRow(
                 id = "gemini",
                 label = "Gemini",
@@ -463,6 +472,17 @@ internal fun VoiceSettingsContent(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Gemini · AI Studio", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            SettingHint(stringResource(R.string.settings_gemini_studio_key_hint))
+            OnlineTtsKeyField(keySet = state.geminiTtsKeySet, onSave = { viewModel.setGeminiTtsKey(it) })
+        }
+    }
+    Card(
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = CardSurfaceElevated),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("MiniMax", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             val providerIds = listOf("official", "fal", "replicate")
             SettingChipRow(
@@ -476,7 +496,7 @@ internal fun VoiceSettingsContent(
                 onSelect = { viewModel.setMinimaxProvider(providerIds[it]) },
             )
             SettingHint(stringResource(R.string.settings_minimax_price_hint))
-            MiniMaxKeyField(keySet = state.minimaxKeySet, onSave = { viewModel.setMinimaxKey(it) })
+            OnlineTtsKeyField(keySet = state.minimaxKeySet, onSave = { viewModel.setMinimaxKey(it) })
         }
     }
 
@@ -872,7 +892,7 @@ private fun TtsVoiceRow(
 
 /** One row in the voice list for an online TTS backend (Gemini/MiniMax): radio button,
  *  name + description + an optional badge. Unlike [TtsVoiceRow] there is no download/ready
- *  state -- [enabled] gates selection instead (MiniMax until its key is saved). */
+ *  state -- [enabled] gates selection instead (a voice with its own key until that key is saved). */
 @Composable
 private fun OnlineTtsVoiceRow(
     id: String,
@@ -1335,11 +1355,11 @@ internal fun SearchStatusCard(state: SettingsUiState) {
     }
 }
 
-/** MiniMax API key field. The real key lives only in SettingsRepository -- [keySet] (never
+/** API key field of an online voice. The real key lives only in SettingsRepository -- [keySet] (never
  *  the key itself) comes back from the ViewModel, so a saved key shows as a placeholder
  *  instead of being echoed into the field. */
 @Composable
-private fun MiniMaxKeyField(keySet: Boolean, onSave: (String) -> Unit) {
+private fun OnlineTtsKeyField(keySet: Boolean, onSave: (String) -> Unit) {
     var input by remember { mutableStateOf("") }
     OutlinedTextField(
         value = input,

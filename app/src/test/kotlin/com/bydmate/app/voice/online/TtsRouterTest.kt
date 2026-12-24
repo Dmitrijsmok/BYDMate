@@ -2,6 +2,7 @@ package com.bydmate.app.voice.online
 
 import com.bydmate.app.voice.TtsEngine
 import com.bydmate.app.voice.TtsGender
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -572,6 +573,71 @@ class TtsRouterTest {
     }
 
     private fun f(vararg v: Float) = v
+
+    /** A free-tier backend: every sentence streams one chunk, the first request waits for [gate]. */
+    private class LimitedBackend(private val gate: CompletableDeferred<Unit>) : OnlineTtsBackend {
+        override val id = "minimax"
+        override val limitedRequests = true
+        val streamed: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        val synthesized: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        override suspend fun synthesize(text: String, gender: TtsGender): TtsPcm {
+            synthesized += text
+            return TtsPcm(floatArrayOf(9f), 24_000)
+        }
+        override suspend fun configured() = true
+        override suspend fun streamSampleRate() = 24_000
+        override suspend fun synthesizeStream(text: String, gender: TtsGender, onChunk: (FloatArray) -> Unit) {
+            streamed += text
+            gate.await()
+            onChunk(floatArrayOf(1f))
+        }
+    }
+
+    @Test
+    fun `a request-limited backend gets the rest of the reply in one request`() {
+        val gate = CompletableDeferred<Unit>()
+        val backend = LimitedBackend(gate)
+        val delegate = FakeTtsEngine()
+        val router = TtsRouter(delegate = delegate, backends = listOf(backend), selectedSource = { "minimax" })
+        val queue = router.startQueue()!!
+        queue.enqueue("Первое.")
+        awaitTrue { backend.streamed.size == 1 }
+        listOf("Второе.", "Третье.", "Четвёртое.").forEach(queue::enqueue)
+        queue.finish()
+        gate.complete(Unit)
+        awaitTrue { delegate.playStreamCalls.size == 2 }
+        assertEquals(listOf("Первое.", "Второе. Третье. Четвёртое."), backend.streamed.toList())
+    }
+
+    @Test
+    fun `joined sentences stay under the length cap and none is lost`() {
+        val gate = CompletableDeferred<Unit>()
+        val backend = LimitedBackend(gate)
+        val delegate = FakeTtsEngine()
+        val router = TtsRouter(delegate = delegate, backends = listOf(backend), selectedSource = { "minimax" })
+        val rest = (1..6).map { "Предложение номер $it " + "а".repeat(60) + "." }
+        val queue = router.startQueue()!!
+        queue.enqueue("Первое.")
+        awaitTrue { backend.streamed.size == 1 }
+        rest.forEach(queue::enqueue)
+        queue.finish()
+        gate.complete(Unit)
+        awaitTrue { delegate.playStreamCalls.size == 4 }
+        assertEquals((listOf("Первое.") + rest).joinToString(" "), backend.streamed.joinToString(" "))
+        assertTrue(backend.streamed.all { it.length <= TtsRouter.JOINED_MAX_CHARS })
+    }
+
+    @Test
+    fun `phrases are not synthesized ahead of use on a request-limited backend`() {
+        val scope = testScope()
+        val backend = LimitedBackend(CompletableDeferred(Unit))
+        TtsRouter(
+            delegate = FakeTtsEngine(), backends = listOf(backend), selectedSource = { "minimax" },
+            precachePhrases = { listOf("Готово.") }, scope = scope,
+        ).warmUp()
+        awaitIdle(scope)
+        assertTrue(backend.synthesized.isEmpty())
+    }
 
     @Test
     fun `streamed queue plays each sentence via playPcmStream with chunks in order`() {

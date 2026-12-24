@@ -9,8 +9,12 @@ data class TtsPcm(val samples: FloatArray, val sampleRate: Int)
  *  failure or timeout the rest of the reply is spoken by the offline engine (when its model is
  *  downloaded) and the failure is reported once. */
 interface OnlineTtsBackend {
-    /** Stable id matched against the `tts_source` preference ("gemini" | "minimax"). */
+    /** Stable id matched against the `tts_source` preference ("gemini" | "gemini_studio" | "minimax"). */
     val id: String
+
+    /** True when the provider counts requests (a free tier): [TtsRouter] then sends fewer, longer
+     *  ones and never synthesizes phrases ahead of use. */
+    val limitedRequests: Boolean get() = false
 
     /** Synthesizes [text] respecting [gender]. Throws on any failure (network, API error, etc). */
     suspend fun synthesize(text: String, gender: TtsGender): TtsPcm

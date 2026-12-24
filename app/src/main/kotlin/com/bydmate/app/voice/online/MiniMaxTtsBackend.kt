@@ -4,15 +4,8 @@ import android.util.Log
 import com.bydmate.app.data.remote.HttpPrewarm
 import com.bydmate.app.data.repository.SettingsRepository
 import com.bydmate.app.voice.TtsGender
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -96,39 +89,13 @@ class MiniMaxTtsBackend(
         }
     }
 
-    /** A blocked read never observes coroutine cancellation by itself: the sibling watcher
-     *  cancels [call] on barge-in or a router timeout, unblocking [block] (same pattern for the
-     *  streaming and the whole-sentence official transport). UNDISPATCHED: the watcher enters its
-     *  try before [block] starts blocking, so a cancellation that lands before the watcher would
-     *  have been dispatched still runs its finally. */
-    private suspend fun <T> callWithCancelWatcher(call: Call, block: () -> T): T = coroutineScope {
-        val watcher = launch(start = CoroutineStart.UNDISPATCHED) {
-            try {
-                awaitCancellation()
-            } finally {
-                call.cancel()
-            }
-        }
-        try {
-            block()
-        } catch (e: IOException) {
-            // call.cancel() from the watcher's finally surfaces here as a plain IOException; if
-            // that's because this coroutine was cancelled, ensureActive() rethrows the real
-            // CancellationException so callers see a cancellation, not an ordinary synth failure.
-            currentCoroutineContext().ensureActive()
-            throw e
-        } finally {
-            watcher.cancel()
-        }
-    }
-
     private fun streamSource(resp: Response): BufferedSource {
         if (!resp.isSuccessful) throw IOException("MiniMax TTS HTTP ${resp.code}")
         return resp.body?.source() ?: throw IOException("MiniMax TTS: empty body")
     }
 
     private fun readAudioStream(source: BufferedSource, onChunk: (FloatArray) -> Unit) {
-        val pcm = Pcm16Chunker(onChunk)
+        val pcm = Pcm16Chunker(OFFICIAL_SAMPLE_RATE, onChunk)
         val plain = StringBuilder()
         var done = false
         var eof = false
@@ -162,24 +129,6 @@ class MiniMaxTtsBackend(
         if (data.optInt("status") == STREAM_STATUS_DONE) return true
         data.optString("audio").takeIf { it.isNotEmpty() }?.let { pcm.feed(hexToBytes(it)) }
         return false
-    }
-
-    /** Decodes PCM16 chunk by chunk; a sample straddling two events keeps its first byte here
-     *  until the next one arrives. */
-    private class Pcm16Chunker(private val onChunk: (FloatArray) -> Unit) {
-        private var carry = ByteArray(0)
-        var delivered = 0
-            private set
-        val carried: Int get() = carry.size
-
-        fun feed(bytes: ByteArray) {
-            val all = carry + bytes
-            val even = all.size - all.size % 2
-            carry = all.copyOfRange(even, all.size)
-            if (even == 0) return
-            onChunk(WavCodec.decodePcm16(all.copyOf(even), OFFICIAL_SAMPLE_RATE).samples)
-            delivered++
-        }
     }
 
     private suspend fun synthesizeOfficial(key: String, text: String, voice: String): TtsPcm {

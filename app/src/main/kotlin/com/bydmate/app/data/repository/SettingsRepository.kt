@@ -194,6 +194,7 @@ open class SettingsRepository @Inject constructor(
         // Wave N: online TTS backends (provider selection is wired in a later task)
         const val KEY_MINIMAX_TTS_PROVIDER = "minimax_tts_provider" // "official" | "fal" | "replicate", default "official"
         const val KEY_MINIMAX_TTS_KEY = "minimax_tts_key"
+        const val KEY_GEMINI_TTS_KEY = "gemini_tts_key"
 
         const val KEY_AGENT_ENABLED = "agent_enabled"
 

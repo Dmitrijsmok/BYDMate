@@ -90,6 +90,7 @@ import com.bydmate.app.voice.TtsModelManager
 import com.bydmate.app.voice.TtsVoiceCatalog
 import com.bydmate.app.voice.GigaAmModelManager
 import com.bydmate.app.voice.ContinuousAsr
+import com.bydmate.app.voice.online.GeminiTtsBackend
 import com.bydmate.app.voice.online.TtsRouter
 import java.io.File
 import java.security.SecureRandom
@@ -253,11 +254,13 @@ data class SettingsUiState(
     val ttsDownloadFailed: Set<String> = emptySet(),
     val ttsRate: Float = 1.0f,
     val ttsLiveliness: Int = 33,
-    // Wave N: online TTS source ("offline" or a backend id: "gemini"/"minimax")
+    // Wave N: online TTS source ("offline" or a backend id: "gemini"/"gemini_studio"/"minimax")
     val ttsSource: String = TtsRouter.OFFLINE,
     val minimaxProvider: String = "official",
     /** Never expose the raw MiniMax key in state -- only whether one is saved. */
     val minimaxKeySet: Boolean = false,
+    /** Same for the Google AI Studio key. */
+    val geminiTtsKeySet: Boolean = false,
     // GigaAM v3 ASR settings (free-form Russian speech recognition, offline)
     val gigaAmModelReady: Boolean = false,
     val gigaAmDownloadProgress: Int = -1,   // -1 = idle, 0..100 = in progress
@@ -591,6 +594,7 @@ class SettingsViewModel @Inject @Suppress("LongParameterList") constructor( // H
             } else rawTtsSource
             val minimaxProvider = settingsRepository.getString(SettingsRepository.KEY_MINIMAX_TTS_PROVIDER, "official")
             val minimaxKeySet = settingsRepository.getString(SettingsRepository.KEY_MINIMAX_TTS_KEY, "").isNotBlank()
+            val geminiTtsKeySet = settingsRepository.getString(SettingsRepository.KEY_GEMINI_TTS_KEY, "").isNotBlank()
 
             val gigaAmReady = gigaAmModelManager.isReady()
 
@@ -661,6 +665,7 @@ class SettingsViewModel @Inject @Suppress("LongParameterList") constructor( // H
                     ttsSource = ttsSource,
                     minimaxProvider = minimaxProvider,
                     minimaxKeySet = minimaxKeySet,
+                    geminiTtsKeySet = geminiTtsKeySet,
                     gigaAmModelReady = gigaAmReady,
                     agentEnabled = agentEnabled,
                     agentName = agentName,
@@ -1505,14 +1510,15 @@ class SettingsViewModel @Inject @Suppress("LongParameterList") constructor( // H
 
     /**
      * Switches which voice renders agent replies: "offline" (the local voice list) or an
-     * online backend id ("gemini"/"minimax"). Persists into SharedPreferences("voice")
+     * online backend id ("gemini"/"gemini_studio"/"minimax"). Persists into SharedPreferences("voice")
      * under "tts_source", the same access pattern as setTtsVoice/setTtsRate -- TtsRouter
      * (VoiceModule.provideTtsEngine) reads it directly with no Room round-trip and no reload,
-     * since it re-checks the source on every speak() call. Selecting "minimax" while its key
+     * since it re-checks the source on every speak() call. Selecting a source whose own key
      * is unset is rejected here too, mirroring the disabled row in the UI.
      */
     fun setTtsSource(source: String) {
         if (source == MINIMAX_SOURCE && !_uiState.value.minimaxKeySet) return
+        if (source == GeminiTtsBackend.ID && !_uiState.value.geminiTtsKeySet) return
         _uiState.update { it.copy(ttsSource = source) }
         appContext.getSharedPreferences("voice", Context.MODE_PRIVATE)
             .edit().putString("tts_source", source).apply()
@@ -1540,6 +1546,18 @@ class SettingsViewModel @Inject @Suppress("LongParameterList") constructor( // H
         }
         viewModelScope.launch {
             settingsRepository.setString(SettingsRepository.KEY_MINIMAX_TTS_KEY, trimmed)
+        }
+    }
+
+    /** Persists the Google AI Studio key, under the same rules as [setMinimaxKey]. */
+    fun setGeminiTtsKey(key: String) {
+        val trimmed = key.trim()
+        _uiState.update { it.copy(geminiTtsKeySet = trimmed.isNotBlank()) }
+        if (trimmed.isBlank() && _uiState.value.ttsSource == GeminiTtsBackend.ID) {
+            setTtsSource(TtsRouter.OFFLINE)
+        }
+        viewModelScope.launch {
+            settingsRepository.setString(SettingsRepository.KEY_GEMINI_TTS_KEY, trimmed)
         }
     }
 

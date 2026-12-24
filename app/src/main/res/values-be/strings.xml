@@ -1445,12 +1445,16 @@
     <string name="settings_tts_voice_desc_supertonic">Новы рухавік, самае натуральнае гучанне</string>
 
     <!-- TTS: online voices (Wave N) -->
+    <string name="settings_tts_voice_online_gemini_studio_desc">Жывы рускі · пачынае гаварыць, не чакаючы ўсёй фразы</string>
+    <string name="settings_tts_voice_online_gemini_studio_badge">бясплатны ключ</string>
     <string name="settings_tts_voice_online_gemini_desc">Жывы рускі · пачатак адказу крыху пазней за лакальны</string>
     <string name="settings_tts_voice_online_gemini_badge">ключ OpenRouter</string>
     <string name="settings_tts_voice_online_minimax_desc">Жывы рускі · пачатак адказу крыху пазней за лакальны</string>
     <string name="settings_tts_voice_online_minimax_badge">патрэбны ключ MiniMax</string>
     <string name="settings_tts_online_fallback_hint">Анлайн-галасы: патрэбна сетка; калі сэрвіс не адказаў, адказ прагучыць лакальным голасам</string>
     <string name="tts_online_failed_policy">Анлайн-голас недаступны: запыт адхілены наладамі прыватнасці ў акаўнце OpenRouter (openrouter.ai/settings/privacy).</string>
+    <string name="tts_online_failed_quota">Анлайн-голас недаступны: вычарпаны ліміт запытаў.</string>
+    <string name="tts_online_failed_key">Анлайн-голас недаступны: сэрвіс не прыняў ключ.</string>
     <string name="tts_online_failed_other">Анлайн-голас не адказаў.</string>
     <string name="tts_online_failed_spoken_local">Адказваю лакальным голасам.</string>
     <string name="tts_online_failed_silent">Лакальны голас недаступны, адказ толькі на экране.</string>
@@ -1458,6 +1462,7 @@
     <!-- TTS: keys for online voices (Wave N) -->
     <string name="settings_tts_keys_header">Ключы для анлайн-галасоў</string>
     <string name="settings_tts_keys_openrouter_hint">Ключ і мадэль бяруцца з раздзела «Інтэграцыі» → «AI падключэнні».</string>
+    <string name="settings_gemini_studio_key_hint">Бясплатны ключ: aistudio.google.com/apikey. У бясплатнага ўзроўню ёсць ліміт запытаў, а Google можа выкарыстоўваць тэксты адказаў для паляпшэння сваіх прадуктаў.</string>
     <string name="settings_minimax_provider_label">Правайдар</string>
     <string name="settings_minimax_provider_official">Афіцыйны</string>
     <string name="settings_minimax_provider_fal">fal.ai</string>

@@ -1065,6 +1065,27 @@ class SettingsViewModelTest {
         )
     }
 
+    @Test fun `the AI Studio voice needs its key, and clearing the key returns to offline`() = runTest {
+        val vm = buildViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        vm.setTtsSource("gemini_studio")
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(TtsRouter.OFFLINE, vm.uiState.value.ttsSource)
+
+        vm.setGeminiTtsKey(" studio-key ")
+        vm.setTtsSource("gemini_studio")
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(vm.uiState.value.geminiTtsKeySet)
+        assertEquals("gemini_studio", vm.uiState.value.ttsSource)
+        assertEquals("studio-key", settingsDao.map[SettingsRepository.KEY_GEMINI_TTS_KEY])
+
+        vm.setGeminiTtsKey("")
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(!vm.uiState.value.geminiTtsKeySet)
+        assertEquals(TtsRouter.OFFLINE, vm.uiState.value.ttsSource)
+    }
+
     @Test fun `setMinimaxProvider persists via SettingsRepository`() = runTest {
         val vm = buildViewModel()
         testDispatcher.scheduler.advanceUntilIdle()

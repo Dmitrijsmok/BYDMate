@@ -515,6 +515,7 @@ BYD 原车语音助手已经原生支持英语和中文，再做一个英语助�
 | z.ai | 免费替代方案 | 智能体的大脑，模型 glm-4.7-flash，免费，但响应明显更慢 |
 | 自建服务器 | 替代方案 | 任意 OpenAI 兼容接口：URL、密钥、模型 |
 | Exa | 否 | 增强版网络搜索。不填的话，「帮我搜一下」会走 LLM 供应商自带的搜索 |
+| Google AI Studio | 否 | 免费的 Gemini 在线语音。密钥：aistudio.google.com/apikey。不影响智能体本身的运行 |
 | MiniMax | 否 | 仅用于 MiniMax 在线语音，不影响智能体本身的运行 |
 
 所有密钥都在应用里填写，只保存在本地，代码和代码仓库里不含任何密钥。
@@ -534,7 +535,9 @@ BYD 原车语音助手已经原生支持英语和中文，再做一个英语助�
 
 Марк 和 Софья（Supertonic 引擎）听起来比普通语音自然得多，但体积更大，两个共用一个安装包：下载了其中一个，就不用再单独下载另一个。语速和语调的生动程度可以用滑块调整，旁边有「试听示例」按钮。
 
-在线语音（可选，听起来更自然）：Gemini 和 OpenAI 通过 OpenRouter 密钥使用，MiniMax 用自己的密钥（三种接入方式：官方 API、fal.run、replicate）。如果在线语音没有响应，这句话会用本地语音读出来，屏幕上会显示原因。
+在线语音（可选，听起来更自然）：Gemini 可使用免费的 Google AI Studio 密钥，或通过 OpenRouter 密钥使用（付费），MiniMax 用自己的密钥（三种接入方式：官方 API、fal.run、replicate）。如果在线语音没有响应，这句话会用本地语音读出来，屏幕上会显示原因。
+
+免费 Gemini：在 aistudio.google.com/apikey 创建密钥，粘贴到语音智能体设置的在线语音密钥部分，然后选择「Gemini · AI Studio」语音。无需等待整句合成即可开始播放。免费层级有请求次数限制，用完后改用本地语音回答。在免费层级中，Google 可能会将回复文本用于改进其产品。
 
 关于音量：智能体的语音回答走 BYD 的语音通道（和原车提示音一样），音量由系统的语音音量设置控制。«сделай громче»（调大声）这句命令调的是音乐音量，不是智能体的语音音量。如果觉得智能体声音太小或太大，请调整系统的语音音量。
 
@@ -1096,7 +1099,7 @@ autoservice (命令写入)         ←  AutomationEngine   ←  Rules (Room DB)
 | 天气（智能体） | Open-Meteo | GPS 坐标或地点名称（地理编码） | 智能体调用了该工具时 |
 | 充电站（智能体） | Overpass（overpass-api.de、overpass.openstreetmap.fr）；白俄罗斯还有 beta.by 和 Malanka | 发往 Overpass 的是 GPS 坐标；从 beta.by 和 Malanka 下载的是公共充电站列表，坐标不会发到那里 | 智能体调用了该工具时 |
 | 「我在哪」（智能体） | Overpass；如果它没有响应，则用 Nominatim（nominatim.openstreetmap.org） | GPS 坐标 | 智能体调用了该工具时 |
-| 在线语音合成 | MiniMax / fal.ai / Replicate / OpenRouter | 要朗读的回答文本 | 仅在选择在线语音时 |
+| 在线语音合成 | Google AI Studio / MiniMax / fal.ai / Replicate / OpenRouter | 要朗读的回答文本 | 仅在选择在线语音时 |
 | 行程详情地图 | OpenStreetMap 瓦片服务器（或 Amap，如果在设置里选择了它） | 当前可见地图区域的坐标 | 打开行程地图或地点编辑器时 |
 | 更新检查 | GitHub API | 不发送任何关于你和车辆的内容：只请求发布列表，版本在设备上比较。更新文件只有在点击「下载并安装」按钮后才会从 GitHub 下载 | 打开应用时检查，最多每 10 分钟一次；可以用设置 → 应用里的「检查更新」开关关闭 |
 | 网络连通检查 | Yandex 和 Quad9 的 DNS 服务器（77.88.8.8、77.88.8.1、9.9.9.9，端口 53） | 不发送任何内容，只尝试建立连接 | 车辆连上网络时；自动化里「网络可用」触发器和等待网络的 Telegram 报告需要它 |

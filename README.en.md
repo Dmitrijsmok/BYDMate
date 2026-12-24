@@ -517,6 +517,7 @@ The English offline commands were removed, the list is Russian only. The app's i
 | z.ai | Free alternative | The agent's brain, glm-4.7-flash model, free but noticeably slower |
 | Your own server | Alternative | Any OpenAI-compatible endpoint: URL, key, model |
 | Exa | No | Better web search. Without it, "search the web" runs through the LLM provider's built-in search |
+| Google AI Studio | No | Free Gemini online voice. Key: aistudio.google.com/apikey. Does not affect the agent |
 | MiniMax | No | Only for the MiniMax online voice, does not affect the agent |
 
 All keys are entered in the app and stored locally, there are none in the code or in the secrets repository.
@@ -536,7 +537,9 @@ Offline voices (work without internet, downloaded one at a time):
 
 Mark and Sofia (the Supertonic engine) sound noticeably more natural than the standard voices, but weigh more and share one download: once you get either one, you cannot get the other without a separate download. Speed and intonation liveliness are set with sliders, with a "Play a sample" button next to them.
 
-Online voices (optional, sound more natural): Gemini and OpenAI through the OpenRouter key, MiniMax through its own key (three connection methods: the official API, fal.run, replicate). If the online voice does not answer, the reply is spoken with the local voice, and the reason is shown on the screen.
+Online voices (optional, sound more natural): Gemini through a free Google AI Studio key or through the OpenRouter key (paid), MiniMax through its own key (three connection methods: the official API, fal.run, replicate). If the online voice does not answer, the reply is spoken with the local voice, and the reason is shown on the screen.
+
+Free Gemini: create a key at aistudio.google.com/apikey, paste it in the online voice keys section of the voice agent settings and choose the "Gemini · AI Studio" voice. It starts speaking before the whole phrase is synthesized. The free tier limits the number of requests: once the limit is used up, the agent answers with the local voice. On the free tier Google may use the reply texts to improve its products.
 
 About volume: agent replies go through BYD's own voice channel (the same one native prompts use), its volume is set by the car's system voice setting. The "turn it up" command changes the music volume, not the agent's voice. If the agent sounds too quiet or too loud, adjust the system voice volume.
 
@@ -1101,7 +1104,7 @@ autoservice (command writes) ←  AutomationEngine   ←  Rules (Room DB)
 | Weather (agent) | Open-Meteo | GPS coordinates or a place name (geocoding) | the agent called the tool |
 | Charging stations (agent) | Overpass (overpass-api.de, overpass.openstreetmap.fr); for Belarus also beta.by and Malanka | GPS coordinates go to Overpass; from beta.by and Malanka the common station list is downloaded, coordinates do not go there | the agent called the tool |
 | "Where am I" (agent) | Overpass; if it does not answer, Nominatim (nominatim.openstreetmap.org) | GPS coordinates | the agent called the tool |
-| Online TTS voices | MiniMax / fal.ai / Replicate / OpenRouter | text of the spoken reply | only if an online voice is chosen |
+| Online TTS voices | Google AI Studio / MiniMax / fal.ai / Replicate / OpenRouter | text of the spoken reply | only if an online voice is chosen |
 | Map in trip details | OpenStreetMap tile servers (or Amap, if chosen in Settings) | coordinates of the visible map area | when the trip map or the places editor is opened |
 | Update check | GitHub API | nothing about you or the car: a request for the release list, versions are compared on the device. The update file is downloaded from GitHub only with the "Download and install" button | when the app is opened, at most once every 10 minutes; turned off with the "Check for updates" toggle in Settings → Application |
 | Internet check | Yandex and Quad9 DNS servers (77.88.8.8, 77.88.8.1, 9.9.9.9, port 53) | nothing, only a connection attempt | when the car gets a network; needed for the "internet available" automation trigger and for Telegram reports that waited for the network |

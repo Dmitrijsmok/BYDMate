@@ -14,6 +14,7 @@ import com.bydmate.app.platform.LegacyHeadUnit
 import com.bydmate.app.service.TrackingService
 import com.bydmate.app.voice.*
 import com.bydmate.app.util.appLocalizedContext
+import com.bydmate.app.voice.online.GeminiTtsBackend
 import com.bydmate.app.voice.online.MiniMaxTtsBackend
 import com.bydmate.app.voice.online.OnlineTtsFailureKind
 import com.bydmate.app.voice.online.OnlineTtsFailureNotifier
@@ -41,6 +42,13 @@ internal fun migrateLegacyTtsSource(stored: String, persist: (String) -> Unit): 
         return TtsRouter.OFFLINE
     }
     return stored
+}
+
+private fun failureReason(kind: OnlineTtsFailureKind): Int = when (kind) {
+    OnlineTtsFailureKind.DATA_POLICY -> R.string.tts_online_failed_policy
+    OnlineTtsFailureKind.QUOTA -> R.string.tts_online_failed_quota
+    OnlineTtsFailureKind.KEY_REJECTED -> R.string.tts_online_failed_key
+    OnlineTtsFailureKind.OTHER -> R.string.tts_online_failed_other
 }
 
 @Module
@@ -106,10 +114,7 @@ object VoiceModule {
             Handler(Looper.getMainLooper()).post {
                 runCatching {
                     val localized = ctx.appLocalizedContext()
-                    val reason = localized.getString(
-                        if (kind == OnlineTtsFailureKind.DATA_POLICY) R.string.tts_online_failed_policy
-                        else R.string.tts_online_failed_other,
-                    )
+                    val reason = localized.getString(failureReason(kind))
                     val outcome = localized.getString(
                         if (spokenOffline) R.string.tts_online_failed_spoken_local else R.string.tts_online_failed_silent,
                     )
@@ -128,6 +133,7 @@ object VoiceModule {
                     http = http,
                     connections = connections,
                 ),
+                GeminiTtsBackend(http = http, settingsRepository = settings),
                 MiniMaxTtsBackend(http = http, settingsRepository = settings),
             ),
             selectedSource = {

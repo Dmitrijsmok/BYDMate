@@ -1264,12 +1264,16 @@
     <string name="settings_tts_voice_desc_supertonic">Motor novo, som mais natural</string>
 
     <!-- TTS: online voices (Wave N) -->
+    <string name="settings_tts_voice_online_gemini_studio_desc">Voz russa natural · começa a falar antes de a frase inteira ficar pronta</string>
+    <string name="settings_tts_voice_online_gemini_studio_badge">chave gratuita</string>
     <string name="settings_tts_voice_online_gemini_desc">Voz russa natural · a resposta começa um pouco depois da voz local</string>
     <string name="settings_tts_voice_online_gemini_badge">chave OpenRouter</string>
     <string name="settings_tts_voice_online_minimax_desc">Voz russa natural · a resposta começa um pouco depois da voz local</string>
     <string name="settings_tts_voice_online_minimax_badge">chave MiniMax necessária</string>
     <string name="settings_tts_online_fallback_hint">Vozes online precisam de rede; se o serviço não responder, a fala sai pela voz local</string>
     <string name="tts_online_failed_policy">A voz online não está disponível: o pedido foi recusado pelas configurações de privacidade da sua conta OpenRouter (openrouter.ai/settings/privacy).</string>
+    <string name="tts_online_failed_quota">A voz online não está disponível: o limite de pedidos foi atingido.</string>
+    <string name="tts_online_failed_key">A voz online não está disponível: o serviço não aceitou a chave.</string>
     <string name="tts_online_failed_other">A voz online não respondeu.</string>
     <string name="tts_online_failed_spoken_local">Respondendo com a voz local.</string>
     <string name="tts_online_failed_silent">A voz local não está disponível, a resposta está só na tela.</string>
@@ -1277,6 +1281,7 @@
     <!-- TTS: keys for online voices (Wave N) -->
     <string name="settings_tts_keys_header">Chaves para vozes online</string>
     <string name="settings_tts_keys_openrouter_hint">A chave e o modelo vêm da seção «Integrações» → «Conexões de IA».</string>
+    <string name="settings_gemini_studio_key_hint">Chave gratuita: aistudio.google.com/apikey. O nível gratuito limita o número de pedidos, e o Google pode usar os textos das respostas para melhorar seus produtos.</string>
     <string name="settings_minimax_provider_label">Provedor</string>
     <string name="settings_minimax_provider_official">Oficial</string>
     <string name="settings_minimax_provider_fal">fal.ai</string>

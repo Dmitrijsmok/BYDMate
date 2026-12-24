@@ -1445,12 +1445,16 @@
     <string name="settings_tts_voice_desc_supertonic">Nowy silnik, najbardziej naturalne brzmienie</string>
 
     <!-- TTS: online voices (Wave N) -->
+    <string name="settings_tts_voice_online_gemini_studio_desc">Żywy rosyjski · zaczyna mówić, nie czekając na całą frazę</string>
+    <string name="settings_tts_voice_online_gemini_studio_badge">darmowy klucz</string>
     <string name="settings_tts_voice_online_gemini_desc">Żywy rosyjski · początek odpowiedzi nieco później niż lokalnie</string>
     <string name="settings_tts_voice_online_gemini_badge">klucz OpenRouter</string>
     <string name="settings_tts_voice_online_minimax_desc">Żywy rosyjski · początek odpowiedzi nieco później niż lokalnie</string>
     <string name="settings_tts_voice_online_minimax_badge">potrzebny klucz MiniMax</string>
     <string name="settings_tts_online_fallback_hint">Głosy online: potrzebna sieć; jeśli usługa nie odpowie, wypowiedź zabrzmi lokalnym głosem</string>
     <string name="tts_online_failed_policy">Głos online jest niedostępny: żądanie odrzuciły ustawienia prywatności konta OpenRouter (openrouter.ai/settings/privacy).</string>
+    <string name="tts_online_failed_quota">Głos online jest niedostępny: wyczerpano limit żądań.</string>
+    <string name="tts_online_failed_key">Głos online jest niedostępny: usługa nie przyjęła klucza.</string>
     <string name="tts_online_failed_other">Głos online nie odpowiedział.</string>
     <string name="tts_online_failed_spoken_local">Odpowiadam lokalnym głosem.</string>
     <string name="tts_online_failed_silent">Głos lokalny jest niedostępny, odpowiedź tylko na ekranie.</string>
@@ -1458,6 +1462,7 @@
     <!-- TTS: keys for online voices (Wave N) -->
     <string name="settings_tts_keys_header">Klucze do głosów online</string>
     <string name="settings_tts_keys_openrouter_hint">Klucz i model brane są z sekcji „Integracje” → „Połączenia AI”.</string>
+    <string name="settings_gemini_studio_key_hint">Darmowy klucz: aistudio.google.com/apikey. Darmowy poziom ma limit żądań, a Google może używać tekstów odpowiedzi do ulepszania swoich produktów.</string>
     <string name="settings_minimax_provider_label">Dostawca</string>
     <string name="settings_minimax_provider_official">Oficjalny</string>
     <string name="settings_minimax_provider_fal">fal.ai</string>

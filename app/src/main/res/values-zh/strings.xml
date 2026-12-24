@@ -1411,12 +1411,16 @@
     <string name="settings_tts_voice_desc_supertonic">新引擎，最自然的声音</string>
 
     <!-- TTS: online voices (Wave N) -->
+    <string name="settings_tts_voice_online_gemini_studio_desc">自然俄语音色 · 无需等待整句合成即可开始播放</string>
+    <string name="settings_tts_voice_online_gemini_studio_badge">免费密钥</string>
     <string name="settings_tts_voice_online_gemini_desc">自然俄语音色 · 回复开始时间比本地语音稍晚</string>
     <string name="settings_tts_voice_online_gemini_badge">OpenRouter 密钥</string>
     <string name="settings_tts_voice_online_minimax_desc">自然俄语音色 · 回复开始时间比本地语音稍晚</string>
     <string name="settings_tts_voice_online_minimax_badge">需要 MiniMax 密钥</string>
     <string name="settings_tts_online_fallback_hint">在线语音需要网络；若服务未响应，该回复将以本地语音播放</string>
     <string name="tts_online_failed_policy">在线语音不可用：请求被 OpenRouter 账户的隐私设置拒绝（openrouter.ai/settings/privacy）。</string>
+    <string name="tts_online_failed_quota">在线语音不可用：请求次数已用完。</string>
+    <string name="tts_online_failed_key">在线语音不可用：服务未接受该密钥。</string>
     <string name="tts_online_failed_other">在线语音未响应。</string>
     <string name="tts_online_failed_spoken_local">改用本地语音回答。</string>
     <string name="tts_online_failed_silent">本地语音不可用，回答仅显示在屏幕上。</string>
@@ -1424,6 +1428,7 @@
     <!-- TTS: keys for online voices (Wave N) -->
     <string name="settings_tts_keys_header">在线语音密钥</string>
     <string name="settings_tts_keys_openrouter_hint">密钥和模型取自「集成」→「AI 连接」。</string>
+    <string name="settings_gemini_studio_key_hint">免费密钥：aistudio.google.com/apikey。免费层级有请求次数限制，且 Google 可能会将回复文本用于改进其产品。</string>
     <string name="settings_minimax_provider_label">提供方</string>
     <string name="settings_minimax_provider_official">官方</string>
     <string name="settings_minimax_provider_fal">fal.ai</string>

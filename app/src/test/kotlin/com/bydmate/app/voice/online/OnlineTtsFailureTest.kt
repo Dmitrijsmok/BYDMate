@@ -28,6 +28,14 @@ class OnlineTtsFailureTest {
     }
 
     @Test
+    fun `a refusal names its own kind`() {
+        assertEquals(
+            OnlineTtsFailureKind.QUOTA,
+            failure(OnlineTtsRefusedException(OnlineTtsFailureKind.QUOTA, "HTTP 429")).kind(),
+        )
+    }
+
+    @Test
     fun `the notifier shows a failure once per backend and kind`() {
         val shown = mutableListOf<Pair<OnlineTtsFailureKind, Boolean>>()
         val notifier = OnlineTtsFailureNotifier { kind, offline -> shown += kind to offline }
