@@ -18,12 +18,13 @@ import android.os.IBinder
  *                               writeInt(density), writeInt(flags), Surface.writeToParcel(surface)
  *       -> reply: writeInt(status), writeInt(displayId)   // status 0 = ok, displayId>0
  *   TX_RELEASE_VIRTUAL_DISPLAY : writeInt(displayId)      -> reply: writeInt(status), writeInt(0)
- *   TX_LAUNCH_APP : writeString(packageName) [, writeInt(windowingMode)]
+ *   TX_LAUNCH_APP : writeString(packageName) [, writeInt(windowingMode) [, writeInt(retry)]]
  *                                                         -> reply: writeInt(status), writeInt(0)
  *       The trailing windowing mode is additive: absent (or 0) = a plain launch, N > 0 =
  *       `am start --windowingMode N` (the app sets of the Android 10 head units). With N = 3 a
  *       running task of the package is moved into the left half by id instead (am start would
- *       bring it back fullscreen).
+ *       bring it back fullscreen). The trailing retry (N = 3 only) is additive too: 1 = move the
+ *       running task again without the recents screen, 2 = close it and start the app anew.
  *   TX_GET_TASK_ID : writeString(packageName)             -> reply: writeInt(status), writeInt(taskId)  // taskId -1 = not found
  *   TX_MOVE_TASK_TO_DISPLAY : writeInt(taskId), writeInt(displayId)   -> reply: writeInt(status), writeInt(0)
  *   TX_SET_TASK_BOUNDS : writeInt(taskId), writeInt(left), writeInt(top), writeInt(right), writeInt(bottom)
@@ -111,6 +112,8 @@ object HelperBinderProtocol {
 
     const val TX_CREATE_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 5    // 6
     const val TX_RELEASE_VIRTUAL_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 6   // 7
+    /** WindowConfiguration.WINDOWING_MODE_SPLIT_SCREEN_PRIMARY: the windowing mode TX_LAUNCH_APP's retry goes with. */
+    const val WINDOWING_SPLIT_PRIMARY = 3
     const val TX_LAUNCH_APP = IBinder.FIRST_CALL_TRANSACTION + 7                // 8
     const val TX_GET_TASK_ID = IBinder.FIRST_CALL_TRANSACTION + 8               // 9
     const val TX_MOVE_TASK_TO_DISPLAY = IBinder.FIRST_CALL_TRANSACTION + 9      // 10

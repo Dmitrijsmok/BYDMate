@@ -388,6 +388,33 @@ internal fun dockTaskSplitPrimaryReflect(taskId: Int) {
     check(result != false) { "setTaskWindowingMode(task=$taskId, mode=3) returned false" }
 }
 
+/**
+ * [dockTaskSplitPrimaryReflect] once more, without what it leaves to chance on Android 10:
+ * setTaskWindowingMode answers nothing, asks the firmware to open the recents screen in the other
+ * half (`showRecents`, over the app that was there), and throws while another app still holds the
+ * left half. So a split of other apps is left first, and the recents screen is not asked for: the
+ * same call `am start --windowingMode 3` ends in for an app that is not running.
+ */
+internal fun redockTaskSplitPrimaryReflect(taskId: Int) {
+    val iAtm = activityTaskManager()
+    val int = Int::class.javaPrimitiveType
+    val bool = Boolean::class.javaPrimitiveType
+    if (taskModeState(taskId)?.windowingMode != HelperBinderProtocol.WINDOWING_SPLIT_PRIMARY) {
+        // Nothing happens when no app is split.
+        iAtm.javaClass.getMethod("dismissSplitScreenMode", bool).invoke(iAtm, false)
+    }
+    // createMode 0 = the left (top) half, toTop, animate, no bounds of our own, no recents screen.
+    iAtm.javaClass.getMethod("setTaskWindowingModeSplitScreenPrimary", int, int, bool, bool, Rect::class.java, bool)
+        .invoke(iAtm, taskId, 0, true, true, null, false)
+}
+
+/** Closes [taskId] the way a swipe in the recents screen does. */
+internal fun removeTaskReflect(taskId: Int) {
+    val iAtm = activityTaskManager()
+    val removed = iAtm.javaClass.getMethod("removeTask", Int::class.javaPrimitiveType).invoke(iAtm, taskId)
+    check(removed != false) { "removeTask(task=$taskId) returned false" }
+}
+
 internal fun setTaskBoundsReflect(taskId: Int, left: Int, top: Int, right: Int, bottom: Int) {
     val iAtm = activityTaskManager()
     val resizeTask = iAtm.javaClass.getMethod("resizeTask", Int::class.javaPrimitiveType, Rect::class.java, Int::class.javaPrimitiveType)
