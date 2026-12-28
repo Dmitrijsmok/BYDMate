@@ -7,6 +7,7 @@ import java.nio.ByteOrder
  *  (Gemini/OpenAI) or headerless raw PCM16LE (MiniMax). Both decode to mono float PCM in
  *  [-1, 1], the shape [com.bydmate.app.voice.TtsEngine.playPcm] expects. */
 object WavCodec {
+    private const val WAV_HEADER_BYTES = 44
     private const val PCM_FORMAT = 1
     private const val PCM16_BITS = 16
     private const val PCM16_MAX = 32_768f
@@ -56,6 +57,18 @@ object WavCodec {
     }
 
     /** Decodes headerless raw PCM16LE mono at [sampleRate] (MiniMax's "pcm" response format). */
+    /** A mono PCM16 WAV of [samples] (-1..1). */
+    fun encodeWav(samples: FloatArray, sampleRate: Int): ByteArray {
+        val dataBytes = samples.size * 2
+        val buf = ByteBuffer.allocate(WAV_HEADER_BYTES + dataBytes).order(ByteOrder.LITTLE_ENDIAN)
+        buf.put("RIFF".toByteArray(Charsets.US_ASCII)).putInt(WAV_HEADER_BYTES - 8 + dataBytes)
+        buf.put("WAVEfmt ".toByteArray(Charsets.US_ASCII)).putInt(16)
+        buf.putShort(1).putShort(1).putInt(sampleRate).putInt(sampleRate * 2).putShort(2).putShort(16)
+        buf.put("data".toByteArray(Charsets.US_ASCII)).putInt(dataBytes)
+        samples.forEach { buf.putShort((it.coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort()) }
+        return buf.array()
+    }
+
     fun decodePcm16(bytes: ByteArray, sampleRate: Int): TtsPcm =
         TtsPcm(pcm16ToMonoFloat(bytes, numChannels = 1), sampleRate)
 

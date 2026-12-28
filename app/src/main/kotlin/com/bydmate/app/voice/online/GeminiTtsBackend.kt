@@ -80,7 +80,7 @@ class GeminiTtsBackend(
             try {
                 callWithCancelWatcher(call) {
                     call.execute().use { resp ->
-                        if (!resp.isSuccessful) throw httpError(resp)
+                        if (!resp.isSuccessful) throw GoogleApiError.of("Gemini TTS", resp)
                         read(resp)
                     }
                 }
@@ -129,7 +129,7 @@ class GeminiTtsBackend(
     private fun onStreamEvent(data: String, pcm: Pcm16Chunker): Boolean {
         if (data == "[DONE]") return true
         val event = parse(data)
-        event.optJSONObject("error")?.let { throw apiError(httpCode = null, it) }
+        event.optJSONObject("error")?.let { throw GoogleApiError.of("Gemini TTS", httpCode = null, it) }
         when (event.optString("event_type")) {
             "interaction.completed" -> return true
             "step.delta" -> event.optJSONObject("delta")
@@ -149,27 +149,6 @@ class GeminiTtsBackend(
             }
         }
 
-    private fun httpError(resp: Response): IOException {
-        val text = runCatching { resp.body?.string() }.getOrNull().orEmpty().trim()
-        // Google's gateway wraps the error object in an array, the API itself does not.
-        val error = runCatching { if (text.startsWith("[")) JSONArray(text).getJSONObject(0) else JSONObject(text) }
-            .getOrNull()?.optJSONObject("error") ?: JSONObject()
-        return apiError(resp.code, error)
-    }
-
-    private fun apiError(httpCode: Int?, error: JSONObject): IOException {
-        val status = error.optString("status").ifEmpty { error.optString("code") }
-        val message = "Gemini TTS error ${httpCode ?: "in stream"} $status: ${error.optString("message").take(MAX_ERROR_CHARS)}"
-        val kind = when {
-            httpCode in QUOTA_HTTP || status.lowercase() in QUOTA_CODES -> OnlineTtsFailureKind.QUOTA
-            // An invalid key comes back as HTTP 400 INVALID_ARGUMENT, told apart only by its reason.
-            httpCode in KEY_HTTP || status.lowercase() in KEY_CODES || "API_KEY_INVALID" in error.toString() ->
-                OnlineTtsFailureKind.KEY_REJECTED
-            else -> return IOException(message)
-        }
-        return OnlineTtsRefusedException(kind, message)
-    }
-
     private fun parse(json: String): JSONObject = try {
         JSONObject(json)
     } catch (e: JSONException) {
@@ -188,14 +167,8 @@ class GeminiTtsBackend(
 
         private const val TAG = "GeminiTts"
         private const val SAMPLE_RATE = 24_000
-        private const val MAX_ERROR_CHARS = 500
         private const val NANOS_PER_MS = 1_000_000
         private val JSON_MEDIA = "application/json".toMediaType()
-        private val QUOTA_HTTP = setOf(402, 429)
-        private val KEY_HTTP = setOf(401, 403)
-        private val QUOTA_CODES =
-            setOf("quota_exceeded", "rate_limit_exceeded", "too_many_requests", "resource_exhausted", "payment_required")
-        private val KEY_CODES = setOf("authentication", "unauthenticated", "permission_denied")
 
         private fun voiceOf(gender: TtsGender) = if (gender == TtsGender.MALE) MALE_VOICE else FEMALE_VOICE
     }

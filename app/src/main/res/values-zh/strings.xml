@@ -1351,6 +1351,14 @@
     <string name="settings_asr_gigaam_delete">删除模型</string>
     <string name="settings_asr_gigaam_download_failed">模型下载失败</string>
     <string name="settings_asr_gigaam_no_space">空间不足：需要 %1$d MB，可用 %2$d MB</string>
+    <string name="settings_asr_source_label">语言和方式</string>
+    <string name="settings_asr_source_offline">俄语，离线</string>
+    <string name="settings_asr_source_google">拉脱维亚语和俄语，通过 Google</string>
+    <string name="settings_asr_source_no_key">请先在上方的密钥部分输入“Gemini · AI Studio”密钥。</string>
+    <string name="settings_asr_source_hint">使用 Google 时，智能体聆听期间的每句话录音都会用您的密钥发送到 Google 服务器。智能体用提问的语言回答。Google 将拉脱维亚语标为实验性支持，可能会出错。需要拉脱维亚语语音回答时，请选择“Gemini · AI Studio”语音：本地语音只能读俄语。Google 没有响应时，由 GigaAM 识别，仅限俄语。</string>
+    <string name="asr_online_failed_quota">Google 识别：请求次数已用完。暂时只能听懂俄语。</string>
+    <string name="asr_online_failed_key">Google 识别：密钥未被接受。暂时只能听懂俄语。</string>
+    <string name="asr_online_failed_other">Google 识别没有响应。这句话改为离线识别，仅限俄语。</string>
 
     <string name="settings_voice_button_label">分配按键</string>
     <string name="settings_voice_button_current">当前：%1$s</string>

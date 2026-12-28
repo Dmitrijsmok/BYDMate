@@ -83,6 +83,7 @@ import com.bydmate.app.cluster.voiceBindingCompanionsFromCsv
 import com.bydmate.app.cluster.reservedVoiceKeys
 import com.bydmate.app.cluster.voiceCompanionsToCsv
 import com.bydmate.app.voice.AgentPersona
+import com.bydmate.app.voice.AsrSource
 import com.bydmate.app.voice.TtsGender
 import com.bydmate.app.voice.RuStressMarker
 import com.bydmate.app.voice.TtsEngine
@@ -261,6 +262,8 @@ data class SettingsUiState(
     val minimaxKeySet: Boolean = false,
     /** Same for the Google AI Studio key. */
     val geminiTtsKeySet: Boolean = false,
+    /** Who recognizes speech: [AsrSource.OFFLINE] or [AsrSource.GOOGLE]. */
+    val asrSource: String = AsrSource.OFFLINE,
     // GigaAM v3 ASR settings (free-form Russian speech recognition, offline)
     val gigaAmModelReady: Boolean = false,
     val gigaAmDownloadProgress: Int = -1,   // -1 = idle, 0..100 = in progress
@@ -596,6 +599,9 @@ class SettingsViewModel @Inject @Suppress("LongParameterList") constructor( // H
             val minimaxKeySet = settingsRepository.getString(SettingsRepository.KEY_MINIMAX_TTS_KEY, "").isNotBlank()
             val geminiTtsKeySet = settingsRepository.getString(SettingsRepository.KEY_GEMINI_TTS_KEY, "").isNotBlank()
 
+            val asrSource = voicePrefsForTts.getString(AsrSource.PREF_KEY, null)
+                ?.takeIf { it == AsrSource.GOOGLE } ?: AsrSource.OFFLINE
+
             val gigaAmReady = gigaAmModelManager.isReady()
 
             val agentEnabled = settingsRepository.isAgentEnabled()
@@ -666,6 +672,7 @@ class SettingsViewModel @Inject @Suppress("LongParameterList") constructor( // H
                     minimaxProvider = minimaxProvider,
                     minimaxKeySet = minimaxKeySet,
                     geminiTtsKeySet = geminiTtsKeySet,
+                    asrSource = asrSource,
                     gigaAmModelReady = gigaAmReady,
                     agentEnabled = agentEnabled,
                     agentName = agentName,
@@ -1556,9 +1563,18 @@ class SettingsViewModel @Inject @Suppress("LongParameterList") constructor( // H
         if (trimmed.isBlank() && _uiState.value.ttsSource == GeminiTtsBackend.ID) {
             setTtsSource(TtsRouter.OFFLINE)
         }
+        if (trimmed.isBlank()) setAsrSource(AsrSource.OFFLINE)
         viewModelScope.launch {
             settingsRepository.setString(SettingsRepository.KEY_GEMINI_TTS_KEY, trimmed)
         }
+    }
+
+    /** Who recognizes speech ([AsrSource]). Google needs the AI Studio key, like its voice. */
+    fun setAsrSource(source: String) {
+        if (source == AsrSource.GOOGLE && !_uiState.value.geminiTtsKeySet) return
+        _uiState.update { it.copy(asrSource = source) }
+        appContext.getSharedPreferences("voice", Context.MODE_PRIVATE)
+            .edit().putString(AsrSource.PREF_KEY, source).apply()
     }
 
     // --- GigaAM v3 ASR (free-form Russian speech recognition, offline) ---

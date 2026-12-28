@@ -8,6 +8,7 @@ import com.bydmate.app.diagnostics.Trace
 import com.bydmate.app.voice.AgentIdentity
 import com.bydmate.app.voice.AgentPersona
 import com.bydmate.app.voice.AgentPersonaPrompt
+import com.bydmate.app.voice.AsrSource
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -46,6 +47,14 @@ class AgentOrchestrator @Inject constructor(
     @Inject
     internal fun injectVehicleKind(monitor: VehicleKindMonitor) {
         vehicleKindMonitor = monitor
+    }
+
+    // Same method injection. Null: the driver is heard in Russian only.
+    private var asrSource: AsrSource? = null
+
+    @Inject
+    internal fun injectAsrSource(source: AsrSource) {
+        asrSource = source
     }
 
     /** Test seam — deterministic clock for the session TTL. */
@@ -194,6 +203,7 @@ class AgentOrchestrator @Inject constructor(
         val dynamic = "Сегодня " + SimpleDateFormat("d MMMM yyyy 'года,' EEEE", Locale("ru"))
             .format(Date(nowMs())) + "." + currencyRule() +
             AgentPersonaPrompt.block(identity()) +
+            (if (asrSource?.isGoogle() == true) LATVIAN_RULE else "") +
             (if (includeMemory) memoryBlock() + dayMemory.promptBlock(nowMs()) else "")
         val static = if (vehicleKindMonitor?.kind?.value == VehicleKind.HYBRID) HYBRID_SYSTEM_PROMPT else SYSTEM_PROMPT
         return listOf(AgentMessage.System(static), AgentMessage.System(dynamic))
@@ -429,6 +439,11 @@ class AgentOrchestrator @Inject constructor(
         private const val TRUNCATED_MARK = "…"
         private const val LOOP_ERROR =
             """{"error":"этот вызов уже выполнялся с теми же аргументами, смени подход или ответь пользователю"}"""
+        /** Added while Google recognition is on; [SYSTEM_PROMPT] itself stays as it is. */
+        internal const val LATVIAN_RULE = "\nЯЗЫК: водитель говорит по-русски или по-латышски. Это правило важнее " +
+            "«отвечай по-русски»: отвечай на языке его последней реплики. На латышскую реплику весь ответ, включая " +
+            "подтверждения («Gatavs»), уточнения и пересказ ответов инструментов, пиши грамотно по-латышски. " +
+            "Команды по-латышски выполняй теми же инструментами, что и русские."
         internal val SYSTEM_PROMPT = """
             Ты голосовой ассистент и собеседник водителя автомобиля BYD в приложении BYDMate.
             Ответ читается вслух: отвечай по-русски, без списков, ссылок и markdown. На команды

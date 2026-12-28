@@ -71,6 +71,21 @@ class GigaAmPreRollTest {
         assertTrue(vad.closed)
     }
 
+    @Test fun `the online recognizer is asked first and the local one decodes what it leaves`() = runTest {
+        val answers = ArrayDeque(listOf("Atver logu", null))
+        val online = object : OnlineRecognizer {
+            var prewarmed = 0
+            override suspend fun prewarm() { prewarmed++ }
+            override suspend fun recognize(samples: FloatArray): String? = answers.removeFirst()
+        }
+        val recognizer = Recognizer()
+        val engine = GigaAmAsrEngine(manager(), { recognizer }, { Vad() }, online = online)
+        val events = engine.transcribe(pcm(12)).toList()
+        assertEquals(listOf("Atver logu", "exact"), events.filterIsInstance<ContinuousAsrEvent.Utterance>().map { it.text })
+        assertEquals(1, recognizer.decoded.size)
+        assertEquals(1, online.prewarmed)
+    }
+
     @Test fun `default and explicit zero retain the original native front path and samples`() = runTest {
         for (explicitZero in listOf(false, true)) {
             val vad = Vad()

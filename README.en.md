@@ -379,6 +379,8 @@ A full Russian voice assistant built into BYDMate. Speech is recognized right on
 
 The stock BYD voice assistant already works natively in English and Chinese. Building another English assistant makes no sense. BYDMate covers what the car does not have at all: Russian. That is why speech recognition, command parsing, and the TTS voices are built specifically for Russian, and there are no plans for an English version of the agent.
 
+One exception, over the internet: Latvian. Choose "Latvian and Russian, via Google" in **Settings → Voice agent → Speech recognition**. It needs a Google AI Studio key (the one the "Gemini · AI Studio" voice uses). The agent carries out Latvian phrases, the built-in quick commands stay Russian. For spoken Latvian answers choose the "Gemini · AI Studio" voice. Without a network the usual Russian recognition works.
+
 ### How to Enable It
 
 1. **Settings → Voice agent**: turn on the **"Voice AI agent"** toggle. *What should happen:* the "Agent name", "Personality" and "Agent gender" fields appear below.
@@ -565,7 +567,7 @@ In Settings you pick one of three response personalities (Navigator by default) 
 
 ### Privacy
 
-- Microphone audio never leaves the car: speech recognition is entirely offline.
+- By default microphone audio never leaves the car: speech recognition works offline. With "Latvian and Russian, via Google" selected, the recording of every phrase said while the agent listens goes to Google with your key.
 - Only text goes to the cloud (to the LLM provider): your phrase and the data the agent fetched with its tools to answer it.
 - The voice journal (the last 50 recognitions with their outcomes, for self-diagnosis) is stored only on the head unit and survives restarts. It ends up in the log recording file: what the head unit heard, what command it became, and why it was declined. Journal screen: Settings → Voice agent → "Voice journal", it shows how a phrase was recognized, where it went, and how it ended.
 - To check the agent without a microphone there is a text chat (a debug screen in Settings).

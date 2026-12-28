@@ -1240,6 +1240,14 @@
     <string name="settings_asr_gigaam_delete">Delete model</string>
     <string name="settings_asr_gigaam_download_failed">Failed to download the model</string>
     <string name="settings_asr_gigaam_no_space">Not enough space: %1$d MB needed, %2$d MB free</string>
+    <string name="settings_asr_source_label">Language and method</string>
+    <string name="settings_asr_source_offline">Russian, offline</string>
+    <string name="settings_asr_source_google">Latvian and Russian, via Google</string>
+    <string name="settings_asr_source_no_key">First enter the “Gemini · AI Studio” key in the keys section above.</string>
+    <string name="settings_asr_source_hint">With Google, the recording of every phrase said while the agent listens goes to Google servers with your key. The agent answers in the language of the question. Google calls its Latvian experimental, so expect mistakes. For spoken Latvian answers choose the “Gemini · AI Studio” voice: the local voices read Russian only. When Google does not answer, GigaAM decodes the phrase, in Russian only.</string>
+    <string name="asr_online_failed_quota">Google recognition: the request limit is used up. Only Russian is understood for now.</string>
+    <string name="asr_online_failed_key">Google recognition: the key was rejected. Only Russian is understood for now.</string>
+    <string name="asr_online_failed_other">Google recognition did not answer. This phrase is decoded offline, in Russian only.</string>
 
     <string name="settings_voice_button_label">Assign button</string>
     <string name="settings_voice_button_current">Current: %1$s</string>

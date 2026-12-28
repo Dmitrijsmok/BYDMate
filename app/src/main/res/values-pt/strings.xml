@@ -1400,6 +1400,14 @@
     <string name="settings_asr_gigaam_delete">Excluir modelo</string>
     <string name="settings_asr_gigaam_download_failed">Falha ao baixar o modelo</string>
     <string name="settings_asr_gigaam_no_space">Espaço insuficiente: %1$d MB necessários, %2$d MB livres</string>
+    <string name="settings_asr_source_label">Idioma e método</string>
+    <string name="settings_asr_source_offline">Russo, offline</string>
+    <string name="settings_asr_source_google">Letão e russo, via Google</string>
+    <string name="settings_asr_source_no_key">Primeiro insira a chave “Gemini · AI Studio” na seção de chaves acima.</string>
+    <string name="settings_asr_source_hint">Com o Google, a gravação de cada frase dita enquanto o agente escuta vai para os servidores do Google com a sua chave. O agente responde no idioma da pergunta. O Google considera o letão experimental, pode haver erros. Para respostas em letão escolha a voz “Gemini · AI Studio”: as vozes locais só leem russo. Se o Google não responder, o GigaAM decodifica a frase, só em russo.</string>
+    <string name="asr_online_failed_quota">Reconhecimento via Google: o limite de pedidos foi atingido. Por enquanto só entendo russo.</string>
+    <string name="asr_online_failed_key">Reconhecimento via Google: a chave não foi aceita. Por enquanto só entendo russo.</string>
+    <string name="asr_online_failed_other">O reconhecimento via Google não respondeu. Esta frase é decodificada offline, só em russo.</string>
     <string name="settings_voice_button_label">Atribuir botão</string>
     <string name="settings_voice_button_current">Atual: %1$s</string>
     <string name="settings_voice_a11y_hint">O acionamento pelo botão do volante requer o serviço de acessibilidade (ativado automaticamente na seção Tela).</string>
