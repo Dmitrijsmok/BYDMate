@@ -14,6 +14,7 @@ import com.bydmate.app.platform.LegacyHeadUnit
 import com.bydmate.app.service.TrackingService
 import com.bydmate.app.voice.*
 import com.bydmate.app.util.appLocalizedContext
+import com.bydmate.app.voice.online.GeminiTranscriber
 import com.bydmate.app.voice.online.GeminiTtsBackend
 import com.bydmate.app.voice.online.MiniMaxTtsBackend
 import com.bydmate.app.voice.online.OnlineTtsFailureKind
@@ -51,6 +52,12 @@ private fun failureReason(kind: OnlineTtsFailureKind): Int = when (kind) {
     OnlineTtsFailureKind.OTHER -> R.string.tts_online_failed_other
 }
 
+private fun asrFailureText(kind: OnlineTtsFailureKind): Int = when (kind) {
+    OnlineTtsFailureKind.QUOTA -> R.string.asr_online_failed_quota
+    OnlineTtsFailureKind.KEY_REJECTED -> R.string.asr_online_failed_key
+    else -> R.string.asr_online_failed_other
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 object VoiceModule {
@@ -70,9 +77,33 @@ object VoiceModule {
         AsrLoadGuard(ctx.getSharedPreferences("tts_load_guard", Context.MODE_PRIVATE))
 
     @Provides @Singleton
-    fun provideContinuousAsr(mm: GigaAmModelManager, guard: AsrLoadGuard): ContinuousAsr =
+    fun provideContinuousAsr(
+        mm: GigaAmModelManager,
+        guard: AsrLoadGuard,
+        online: OnlineRecognizer,
+    ): ContinuousAsr =
         GigaAmAsrEngine(mm, loadGuard = guard, warmVad = LegacyHeadUnit.isAndroid10,
-            preRollMs = if (LegacyHeadUnit.isAndroid10) 400 else 0)
+            preRollMs = if (LegacyHeadUnit.isAndroid10) 400 else 0, online = online)
+
+    @Provides @Singleton
+    fun provideOnlineRecognizer(
+        @ApplicationContext ctx: Context,
+        http: OkHttpClient,
+        settings: SettingsRepository,
+        source: AsrSource,
+    ): OnlineRecognizer = GeminiTranscriber(
+        http = http,
+        enabled = source::isGoogle,
+        apiKey = { settings.getString(SettingsRepository.KEY_GEMINI_TTS_KEY, "") },
+        onFailure = { kind ->
+            Handler(Looper.getMainLooper()).post {
+                runCatching {
+                    val localized = ctx.appLocalizedContext()
+                    Toast.makeText(localized, localized.getString(asrFailureText(kind)), Toast.LENGTH_LONG).show()
+                }.onFailure { Log.w("VoiceModule", "online asr failure toast failed", it) }
+            }
+        },
+    )
 
     @Provides @Singleton
     fun provideRuStressMarker(mm: TtsModelManager): RuStressMarker =

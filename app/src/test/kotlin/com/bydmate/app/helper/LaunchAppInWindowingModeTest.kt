@@ -79,4 +79,40 @@ class LaunchAppInWindowingModeTest {
         assertFalse(run(pkg = "x; reboot", dock = true))
         assertTrue(docked.isEmpty())
     }
+
+    private val steps = mutableListOf<String>()
+
+    private fun retry(attempt: Int, pkg: String = "ru.yandex.music", redockFails: Boolean = false, closeFails: Boolean = false) =
+        retrySplitPrimaryCore(
+            pkg, attempt,
+            redock = { steps += "redock"; check(!redockFails) },
+            closeTask = { steps += "close"; check(!closeFails) },
+            start = { steps += "start"; true },
+        )
+
+    @Test fun `the first retry moves the running task again without starting the app`() {
+        assertTrue(retry(1))
+        assertEquals(listOf("redock"), steps)
+    }
+
+    @Test fun `a task that cannot be moved again is started`() {
+        assertTrue(retry(1, redockFails = true))
+        assertEquals(listOf("redock", "start"), steps)
+    }
+
+    @Test fun `the second retry closes the task and starts the app anew`() {
+        assertTrue(retry(2))
+        assertEquals(listOf("close", "start"), steps)
+    }
+
+    @Test fun `an app without a task is started by the second retry too`() {
+        assertTrue(retry(2, closeFails = true))
+        assertEquals(listOf("close", "start"), steps)
+    }
+
+    @Test fun `a retry never touches a package that is not a package name`() {
+        assertFalse(retry(1, pkg = "x; reboot"))
+        assertFalse(retry(2, pkg = "x; reboot"))
+        assertTrue(steps.isEmpty())
+    }
 }

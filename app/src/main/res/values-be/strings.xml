@@ -1385,6 +1385,14 @@
     <string name="settings_asr_gigaam_delete">Выдаліць мадэль</string>
     <string name="settings_asr_gigaam_download_failed">Не ўдалося спампаваць мадэль</string>
     <string name="settings_asr_gigaam_no_space">Недастаткова месца: патрэбна %1$d МБ, вольна %2$d МБ</string>
+    <string name="settings_asr_source_label">Мова і спосаб</string>
+    <string name="settings_asr_source_offline">Руская, афлайн</string>
+    <string name="settings_asr_source_google">Латышская і руская, праз Google</string>
+    <string name="settings_asr_source_no_key">Спачатку ўвядзіце ключ «Gemini · AI Studio» у раздзеле ключоў вышэй.</string>
+    <string name="settings_asr_source_hint">Праз Google запіс кожнай фразы, пакуль агент слухае, ідзе на серверы Google з вашым ключом. Агент адказвае на мове пытання. Латышскую Google лічыць эксперыментальнай, магчымы памылкі. Для адказаў па-латышску выберыце голас «Gemini · AI Studio»: лакальныя галасы чытаюць толькі па-руску. Калі Google не адказаў, фразу разбірае GigaAM, толькі па-руску.</string>
+    <string name="asr_online_failed_quota">Распазнаванне праз Google: вычарпаны ліміт запытаў. Пакуль разумею толькі рускую.</string>
+    <string name="asr_online_failed_key">Распазнаванне праз Google: ключ не прыняты. Пакуль разумею толькі рускую.</string>
+    <string name="asr_online_failed_other">Распазнаванне праз Google не адказала. Гэту фразу разбіраю афлайн, толькі па-руску.</string>
 
     <string name="settings_voice_button_label">Прызначыць кнопку</string>
     <string name="settings_voice_button_current">Бягучая: %1$s</string>

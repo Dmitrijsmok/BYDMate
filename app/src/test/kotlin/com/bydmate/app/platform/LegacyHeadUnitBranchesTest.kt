@@ -7,6 +7,7 @@ import com.bydmate.app.data.vehicle.NativeAssistant
 import com.bydmate.app.di.VoiceModule
 import com.bydmate.app.voice.AsrLoadGuard
 import com.bydmate.app.voice.GigaAmModelManager
+import com.bydmate.app.voice.OnlineRecognizer
 import com.bydmate.app.voice.SherpaTtsEngine
 import com.bydmate.app.voice.TtsModelManager
 import io.mockk.coVerify
@@ -33,6 +34,7 @@ class LegacyHeadUnitBranchesTest {
     private fun productionAsr() = VoiceModule.provideContinuousAsr(
         mockk<GigaAmModelManager>(relaxed = true).also { every { it.isReady() } returns true },
         AsrLoadGuard(ApplicationProvider.getApplicationContext<android.content.Context>()),
+        mockk<OnlineRecognizer>(relaxed = true),
     )
 
     private fun trackRoute(): String {

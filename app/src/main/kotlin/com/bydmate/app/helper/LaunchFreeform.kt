@@ -107,7 +107,7 @@ internal fun launchAppInWindowingModeCore(
 private val WINDOWING_MODE_RANGE = 1..6
 
 /** WindowConfiguration.WINDOWING_MODE_SPLIT_SCREEN_PRIMARY. */
-private const val WINDOWING_SPLIT_SCREEN_PRIMARY = 3
+private const val WINDOWING_SPLIT_SCREEN_PRIMARY = HelperBinderProtocol.WINDOWING_SPLIT_PRIMARY
 
 internal fun launchAppInWindowingMode(packageName: String, windowingMode: Int): Boolean =
     launchAppInWindowingModeCore(
@@ -124,13 +124,57 @@ private fun dockRunningTaskSplitPrimary(packageName: String): Boolean {
 }
 
 /**
- * TX_LAUNCH_APP: the package, then an additive trailing int (app sets) with the windowing mode.
- * Absent or 0 is the plain launch, so an older app's parcel works as before.
+ * Puts [packageName] into the left half after [launchAppInWindowingMode] did not (reported on a
+ * DiLink 3.0, 2026-12-28: a set of Yandex Music and Waze opened only Waze).
+ * [attempt] 1 moves the running task again, without the recents screen ([redock]); any later one
+ * closes the task ([closeTask]) and starts the app anew, the launch that works for an app that is
+ * not running. Without a task both are that launch.
+ */
+internal fun retrySplitPrimaryCore(
+    packageName: String,
+    attempt: Int,
+    redock: (String) -> Unit,
+    closeTask: (String) -> Unit,
+    start: (String) -> Boolean,
+): Boolean {
+    if (!packageName.matches(PACKAGE_NAME_REGEX) || attempt < 1) return false
+    if (attempt == 1) {
+        if (runCatching { redock(packageName) }.onFailure { logSplitRetry("redock", packageName, it) }.isSuccess) return true
+    } else {
+        runCatching { closeTask(packageName) }.onFailure { logSplitRetry("close", packageName, it) }
+    }
+    return start(packageName)
+}
+
+private fun logSplitRetry(step: String, packageName: String, error: Throwable) {
+    val cause = (error as? java.lang.reflect.InvocationTargetException)?.targetException ?: error
+    android.util.Log.w("bydmate_helper", "split retry $step $packageName: ${cause.message}")
+}
+
+private fun retrySplitPrimary(packageName: String, attempt: Int): Boolean {
+    fun task(pkg: String): Int = findTaskId(pkg).also { check(it > 0) { "no task" } }
+    return retrySplitPrimaryCore(
+        packageName, attempt,
+        redock = { redockTaskSplitPrimaryReflect(task(it)) },
+        closeTask = { removeTaskReflect(task(it)) },
+        start = { launchAppInWindowingModeCore(it, WINDOWING_SPLIT_SCREEN_PRIMARY, ::resolveLaunchComponent, amShell) },
+    )
+}
+
+/**
+ * TX_LAUNCH_APP: the package, then two additive trailing ints (app sets): the windowing mode and,
+ * for the left half of a split, the number of the retry. Absent or 0 is the plain launch and the
+ * first attempt, so an older app's parcel works as before.
  */
 internal fun launchAppFromParcel(data: android.os.Parcel): Boolean {
     val pkg = data.readString() ?: ""
     val mode = if (data.dataAvail() >= 4) data.readInt() else 0
-    return if (mode > 0) launchAppInWindowingMode(pkg, mode) else launchApp(pkg)
+    val retry = if (data.dataAvail() >= 4) data.readInt() else 0
+    return when {
+        mode == WINDOWING_SPLIT_SCREEN_PRIMARY && retry > 0 -> retrySplitPrimary(pkg, retry)
+        mode > 0 -> launchAppInWindowingMode(pkg, mode)
+        else -> launchApp(pkg)
+    }
 }
 
 /**

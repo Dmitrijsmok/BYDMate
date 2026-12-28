@@ -21,7 +21,13 @@ import javax.inject.Singleton
  * Apps that are already running (the split was left with Home) came back fullscreen, the screen
  * rotated and stayed whole, while the launch reported success (2026-11-19). So the right app is
  * waited for until it is on top, the left one is moved by the daemon into the split when it is
- * running, and its windowing mode is read back: one retry, then [Outcome.NOT_SPLIT].
+ * running, and its windowing mode is read back.
+ *
+ * A set of Yandex Music and Waze opened only Waze (reported 2026-12-28), while a left app that is not
+ * running splits fine. Moving a running task asks Android 10 for its recents screen in the right
+ * half, and the old retry only repeated that. So a retry brings the right app
+ * back and moves the task without the recents screen, the next one closes the task and starts the
+ * left app anew ([HelperClient.retryAppInLeftHalf]), then [Outcome.NOT_SPLIT].
  *
  * The BYD camera (`com.byd.avc`: reverse, the slow-forward pop-up, 360°) is not covered either: a set
  * opened over it put the first app into the split beside the camera, and the second half stayed empty
@@ -57,25 +63,67 @@ class AppSetLauncher(
                 return if (failure == "camera") Outcome.CAMERA else Outcome.RIGHT_FAILED
             }
         }
+        return openLeft(set)
+    }
+
+    /** The left app into its half, beside what is on screen: the launch, then up to [MAX_RETRIES] other ways. */
+    private suspend fun openLeft(set: AppSet): Outcome {
         // A left app that is already running is moved into the split by the daemon instead of
         // being started; the trace says which case this was.
-        val leftRunning = taskOf(set.leftPkg) != null
-        if (!helper.launchAppInWindowingMode(set.leftPkg, WINDOWING_SPLIT_PRIMARY)) {
-            trace(set, leftRunning, mode = null, retried = false, result = "left_failed")
-            return Outcome.LEFT_FAILED
+        val left = set.leftPkg
+        val run = LeftRun(running = taskOf(left) != null)
+        run.started = helper.launchAppInWindowingMode(left, WINDOWING_SPLIT_PRIMARY)
+        var split = run.started && settled(set, run)
+        while (!split && run.retries < MAX_RETRIES) {
+            // The right app has to be the one on screen again: it becomes the other half.
+            if (set.rightPkg != null && openRight(set.rightPkg) != null) break
+            run.retries++
+            if (helper.retryAppInLeftHalf(left, run.retries)) {
+                run.started = true
+                split = settled(set, run)
+            }
         }
-        var mode = settledMode(set.leftPkg)
-        var retried = false
-        // Not in the split: the right app can still have been taking over the screen (a cold start
-        // behind a splash screen). The left task exists by now, so the retry moves it by id.
-        if (mode != null && mode != WINDOWING_SPLIT_PRIMARY) {
-            retried = true
-            if (helper.launchAppInWindowingMode(set.leftPkg, WINDOWING_SPLIT_PRIMARY)) mode = settledMode(set.leftPkg)
+        val outcome = when {
+            split -> Outcome.OK
+            run.started -> Outcome.NOT_SPLIT
+            else -> Outcome.LEFT_FAILED
         }
-        // An unreadable mode (old daemon, no task list) is not held against the launch.
-        val outcome = if (mode == null || mode == WINDOWING_SPLIT_PRIMARY) Outcome.OK else Outcome.NOT_SPLIT
-        trace(set, leftRunning, mode, retried, if (outcome == Outcome.OK) "ok" else "not_split")
+        trace(set, run, outcome)
         return outcome
+    }
+
+    /** What happened to the left app: for the retries and the trace. */
+    private class LeftRun(val running: Boolean) {
+        var started = false
+        var retries = 0
+        /** The windowing mode after each attempt: `?` unreadable, `-` no task, `+top` another app over a half. */
+        val modes = mutableListOf<String>()
+    }
+
+    /**
+     * True once the left app is in its half. A task that was moved is read a second time: the
+     * firmware can still leave the split when its recents screen closes.
+     */
+    private suspend fun settled(set: AppSet, run: LeftRun): Boolean {
+        val split = inLeftHalf(set, run)
+        return if (split && run.running) inLeftHalf(set, run) else split
+    }
+
+    /**
+     * Reads the split back once the firmware has laid it out. An unreadable state (old daemon) is
+     * not held against the launch; no task at all, or a third app over a half, is.
+     */
+    private suspend fun inLeftHalf(set: AppSet, run: LeftRun): Boolean {
+        pause(VERIFY_MS)
+        val state = runCatching { helper.getTaskState(set.leftPkg) }.getOrNull()
+        val inHalf = state == null || (state.taskId > 0 && state.windowingMode == WINDOWING_SPLIT_PRIMARY)
+        val foreign = inHalf && run.running && set.isForeign(runCatching { helper.getTopTask() }.getOrNull()?.pkg)
+        run.modes += when {
+            state == null -> "?"
+            state.taskId <= 0 -> "-"
+            else -> state.windowingMode.toString()
+        } + if (foreign) "+top" else ""
+        return inHalf && !foreign
     }
 
     /**
@@ -113,18 +161,13 @@ class AppSetLauncher(
         return if (waitForScreen(right)) null else "right_not_shown"
     }
 
-    private fun trace(set: AppSet, leftRunning: Boolean, mode: Int?, retried: Boolean, result: String) =
+    private fun trace(set: AppSet, run: LeftRun, outcome: Outcome) =
         Trace.event(TraceArea.APP, "appset-launch", "set" to set.name, "left" to set.leftPkg,
-            "right" to (set.rightPkg ?: "-"), "left_running" to leftRunning, "mode" to (mode ?: "?"),
-            "retry" to retried, "result" to result)
+            "right" to (set.rightPkg ?: "-"), "left_running" to run.running,
+            "mode" to run.modes.joinToString(",").ifEmpty { "?" }, "retries" to run.retries,
+            "result" to outcome.name.lowercase())
 
     private suspend fun taskOf(pkg: String) = runCatching { helper.getTaskState(pkg) }.getOrNull()?.takeIf { it.taskId > 0 }
-
-    /** The windowing mode of [pkg]'s task once the firmware has laid the split out, or null when unreadable. */
-    private suspend fun settledMode(pkg: String): Int? {
-        pause(VERIFY_MS)
-        return taskOf(pkg)?.windowingMode
-    }
 
     /**
      * The right app is on screen when it is the top task; the settle time lets it finish coming up.
@@ -162,6 +205,9 @@ class AppSetLauncher(
         /** After the left launch: the firmware has laid the split out by then. */
         const val VERIFY_MS = 1500L
 
+        /** Moved without the recents screen, then started anew. */
+        const val MAX_RETRIES = 2
+
         /** How long a launch waits for the BYD camera to close (reverse, parking). */
         const val CAMERA_WAIT_MS = 120_000L
         const val CAMERA_POLL_MS = 1000L
@@ -170,3 +216,7 @@ class AppSetLauncher(
         const val CAMERA_PACKAGE = "com.byd.avc"
     }
 }
+
+/** [topPkg] is an app of neither half (the recents screen); the camera closes by itself, unknown is no verdict. */
+private fun AppSet.isForeign(topPkg: String?): Boolean =
+    rightPkg != null && topPkg != null && topPkg !in setOf(leftPkg, rightPkg, AppSetLauncher.CAMERA_PACKAGE)

@@ -191,10 +191,10 @@ private class SpeechTicks(private val onVadSpeechStart: () -> Unit) {
 
 /** Decodes one segment of a collection and emits its text, or that there was none. */
 private suspend fun FlowCollector<ContinuousAsrEvent>.emitDecoded(
-    recognizer: RecognizerHandle, segment: FloatArray, noise: NoiseGate,
+    recognizer: RecognizerHandle, online: OnlineRecognizer?, segment: FloatArray, noise: NoiseGate,
 ) {
     emit(ContinuousAsrEvent.Decoding)
-    val text = recognizer.decode(segment)
+    val text = online?.recognize(segment) ?: recognizer.decode(segment)
     noise.onSegment()
     emit(if (text.isNotBlank()) ContinuousAsrEvent.Utterance(text) else ContinuousAsrEvent.NoText)
 }
@@ -220,6 +220,8 @@ internal class GigaAmAsrEngine @Suppress("LongParameterList") constructor(
     private val integrityExecutor: Executor = Executor { task ->
         thread(name = "gigaam-integrity", isDaemon = true) { task.run() }
     },
+    // Asked first for every phrase; the local model decodes what it does not answer.
+    private val online: OnlineRecognizer? = null,
 ) : ContinuousAsr {
 
     // A tripped guard means the last loads aborted the whole process from native code
@@ -334,6 +336,7 @@ internal class GigaAmAsrEngine @Suppress("LongParameterList") constructor(
         // call site into this engine, so the old unsynchronized check-then-act could have
         // double-loaded the model and orphaned one handle.
         val recognizer = obtainRecognizer()
+        online?.prewarm()
         val vadStartNs = System.nanoTime()
         val spare = if (warmVad) takeSpareVad() else null
         val vad = spare ?: buildVad()   // recognizer is cached -- no paired close needed on this throw path
@@ -365,12 +368,12 @@ internal class GigaAmAsrEngine @Suppress("LongParameterList") constructor(
                     }
                     vad.pop()
                     ticks.onSegment()
-                    emitDecoded(recognizer, segment, noise)
+                    emitDecoded(recognizer, online, segment, noise)
                 }
                 // Road noise: a phrase the VAD never heard, found by loudness (LoudOnsetSegmenter).
                 if (loudSegment != null) {
                     ticks.onSegment()
-                    emitDecoded(recognizer, loudSegment, noise)
+                    emitDecoded(recognizer, online, loudSegment, noise)
                 }
             }
         } finally {

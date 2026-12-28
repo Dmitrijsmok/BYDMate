@@ -72,6 +72,7 @@ import com.bydmate.app.agent.AgentResult
 import com.bydmate.app.agent.LlmConnectionResolver
 import com.bydmate.app.data.vehicle.HelperBootstrap
 import com.bydmate.app.data.vehicle.HelperClient
+import com.bydmate.app.voice.AsrSource
 import com.bydmate.app.voice.online.TtsRouter
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -1063,6 +1064,26 @@ class SettingsViewModelTest {
             "minimax",
             ctx.getSharedPreferences("voice", Context.MODE_PRIVATE).getString("tts_source", null)
         )
+    }
+
+    @Test fun `Google recognition needs the AI Studio key, and clearing the key returns to offline`() = runTest {
+        val vm = buildViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+        val source = AsrSource(ApplicationProvider.getApplicationContext())
+
+        vm.setAsrSource(AsrSource.GOOGLE)
+        assertEquals(AsrSource.OFFLINE, vm.uiState.value.asrSource)
+        assertFalse(source.isGoogle())
+
+        vm.setGeminiTtsKey("k")
+        vm.setAsrSource(AsrSource.GOOGLE)
+        assertEquals(AsrSource.GOOGLE, vm.uiState.value.asrSource)
+        assertTrue(source.isGoogle())
+
+        vm.setGeminiTtsKey("")
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(AsrSource.OFFLINE, vm.uiState.value.asrSource)
+        assertFalse(source.isGoogle())
     }
 
     @Test fun `the AI Studio voice needs its key, and clearing the key returns to offline`() = runTest {

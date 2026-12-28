@@ -145,23 +145,100 @@ class AppSetLauncherTest {
         coVerify(exactly = 1) { helper.launchAppInWindowingMode(left, AppSetLauncher.WINDOWING_SPLIT_PRIMARY) }
     }
 
-    @Test fun `a left app that stayed fullscreen is moved again and then counts as split`() = runBlocking {
+    @Test fun `a running left app that stayed fullscreen is moved another way beside the right one`() = runBlocking {
         happyPath()
-        // Running before (fullscreen, left there by Home), still fullscreen after the first launch.
+        // Running before (music in the background), still fullscreen after the first launch.
         coEvery { helper.getTaskState(left) } returnsMany listOf(task(9), task(9), task(9, mode = 3))
+        coEvery { helper.retryAppInLeftHalf(left, any()) } returns true
 
         assertEquals(AppSetLauncher.Outcome.OK, launcher.launch(set))
 
-        coVerify(exactly = 2) { helper.launchAppInWindowingMode(left, AppSetLauncher.WINDOWING_SPLIT_PRIMARY) }
+        coVerifyOrder {
+            helper.launchApp(right)
+            helper.launchAppInWindowingMode(left, AppSetLauncher.WINDOWING_SPLIT_PRIMARY)
+            helper.launchApp(right)
+            helper.retryAppInLeftHalf(left, 1)
+        }
+        coVerify(exactly = 1) { helper.launchAppInWindowingMode(any(), any()) }
+        coVerify(exactly = 0) { helper.retryAppInLeftHalf(left, 2) }
+    }
+
+    @Test fun `a running left app that cannot be moved is started anew`() = runBlocking {
+        happyPath()
+        coEvery { helper.getTaskState(left) } returnsMany listOf(task(9), task(9), task(9), task(12, mode = 3))
+        coEvery { helper.retryAppInLeftHalf(left, any()) } returns true
+
+        assertEquals(AppSetLauncher.Outcome.OK, launcher.launch(set))
+
+        coVerifyOrder {
+            helper.retryAppInLeftHalf(left, 1)
+            helper.retryAppInLeftHalf(left, 2)
+        }
+    }
+
+    @Test fun `a split the firmware leaves right after the move is not taken for success`() = runBlocking {
+        happyPath()
+        coEvery { helper.getTaskState(left) } returnsMany
+            listOf(task(9), task(9, mode = 3), task(9), task(9, mode = 3))
+        coEvery { helper.retryAppInLeftHalf(left, any()) } returns true
+
+        assertEquals(AppSetLauncher.Outcome.OK, launcher.launch(set))
+
+        coVerify(exactly = 1) { helper.retryAppInLeftHalf(left, 1) }
+    }
+
+    @Test fun `the recents screen in the right half brings the right app back`() = runBlocking {
+        happyPath()
+        coEvery { helper.getTaskState(left) } returnsMany listOf(task(9), task(9, mode = 3))
+        // The camera check, the right app, then the recents screen beside the moved left app.
+        coEvery { helper.getTopTask() } returnsMany
+            listOf(top(right), top(right), top("com.android.launcher3"), top(right))
+        coEvery { helper.retryAppInLeftHalf(left, any()) } returns true
+
+        assertEquals(AppSetLauncher.Outcome.OK, launcher.launch(set))
+
+        coVerify(exactly = 2) { helper.launchApp(right) }
+        coVerify(exactly = 1) { helper.retryAppInLeftHalf(left, 1) }
+    }
+
+    @Test fun `a running left app that splits at once needs no retry`() = runBlocking {
+        happyPath()
+        coEvery { helper.getTaskState(left) } returnsMany listOf(task(9), task(9, mode = 3))
+
+        assertEquals(AppSetLauncher.Outcome.OK, launcher.launch(set))
+
+        coVerify(exactly = 1) { helper.launchApp(right) }
+        coVerify(exactly = 0) { helper.retryAppInLeftHalf(any(), any()) }
+    }
+
+    @Test fun `a left app without a task after the launch did not open`() = runBlocking {
+        happyPath()
+        coEvery { helper.getTaskState(left) } returns task(-1)
+        coEvery { helper.retryAppInLeftHalf(left, any()) } returns true
+
+        assertEquals(AppSetLauncher.Outcome.NOT_SPLIT, launcher.launch(set))
+
+        coVerify(exactly = 1) { helper.retryAppInLeftHalf(left, 2) }
+    }
+
+    @Test fun `a camera that comes up during the retry stops it`() = runBlocking {
+        happyPath()
+        coEvery { helper.getTaskState(left) } returns task(9)
+        coEvery { helper.getTopTask() } returnsMany listOf(top(right), top(right), top(AppSetLauncher.CAMERA_PACKAGE))
+
+        assertEquals(AppSetLauncher.Outcome.NOT_SPLIT, launcher.launch(set))
+
+        coVerify(exactly = 0) { helper.retryAppInLeftHalf(any(), any()) }
     }
 
     @Test fun `a left app that is still not split after the retry is reported, not taken for success`() = runBlocking {
         happyPath()
         coEvery { helper.getTaskState(left) } returns task(9)
+        coEvery { helper.retryAppInLeftHalf(left, any()) } returns true
 
         assertEquals(AppSetLauncher.Outcome.NOT_SPLIT, launcher.launch(set))
 
-        coVerify(exactly = 2) { helper.launchAppInWindowingMode(left, AppSetLauncher.WINDOWING_SPLIT_PRIMARY) }
+        coVerify(exactly = AppSetLauncher.MAX_RETRIES) { helper.retryAppInLeftHalf(left, any()) }
     }
 
     @Test fun `an unreadable windowing mode is not held against the launch`() = runBlocking {
@@ -195,8 +272,16 @@ class AppSetLauncherTest {
         coEvery { helper.launchAppInWindowingMode(any(), any()) } returns false
 
         assertEquals(AppSetLauncher.Outcome.LEFT_FAILED, launcher.launch(set))
-        // Only the wait for the right app: no read-back of a launch that failed.
-        assertEquals(listOf(AppSetLauncher.SETTLE_MS), pauses)
+        // The right app each time, never a read-back of a launch that failed.
+        assertEquals(List(1 + AppSetLauncher.MAX_RETRIES) { AppSetLauncher.SETTLE_MS }, pauses)
+    }
+
+    @Test fun `a left app whose first launch failed can still open on a retry`() = runBlocking {
+        happyPath()
+        coEvery { helper.launchAppInWindowingMode(any(), any()) } returns false
+        coEvery { helper.retryAppInLeftHalf(left, 1) } returns true
+
+        assertEquals(AppSetLauncher.Outcome.OK, launcher.launch(set))
     }
 
     @Test fun `a daemon that is down while waiting does not break the launch`() = runBlocking {

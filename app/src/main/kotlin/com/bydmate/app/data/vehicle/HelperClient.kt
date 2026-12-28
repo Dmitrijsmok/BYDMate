@@ -344,6 +344,11 @@ interface HelperClient {
      *  daemon. False when the launch failed or the daemon is unreachable; the default is for fakes. */
     suspend fun launchAppInWindowingMode(packageName: String, windowingMode: Int): Boolean = false
 
+    /** Another way to put [packageName] into the left half when [launchAppInWindowingMode] did not:
+     *  [attempt] 1 moves its running task without the recents screen, 2 closes the task and starts
+     *  the app anew. An older daemon repeats the first launch. */
+    suspend fun retryAppInLeftHalf(packageName: String, attempt: Int): Boolean = false
+
     /** Task id of [packageName]'s running task, or null if not running / channel unavailable. */
     suspend fun getTaskId(packageName: String): Int?
     suspend fun moveTaskToDisplay(taskId: Int, displayId: Int): Boolean
@@ -830,6 +835,15 @@ open class HelperClientImpl @Inject constructor() : HelperClient {
 
     override suspend fun launchAppInWindowingMode(packageName: String, windowingMode: Int): Boolean =
         statusOk(HelperBinderProtocol.TX_LAUNCH_APP) { it.writeString(packageName); it.writeInt(windowingMode) }
+
+    // RAISE_TIMEOUT_MS: the start spawns two processes, as in [raiseFreeformTask].
+    override suspend fun retryAppInLeftHalf(packageName: String, attempt: Int): Boolean =
+        transactParsed(HelperBinderProtocol.TX_LAUNCH_APP, {
+            it.writeString(packageName); it.writeInt(HelperBinderProtocol.WINDOWING_SPLIT_PRIMARY); it.writeInt(attempt)
+        }, timeoutMs = RAISE_TIMEOUT_MS) { reply ->
+            val status = if (reply.dataAvail() >= 4) reply.readInt() else return@transactParsed false
+            readAccepted(status)
+        } ?: false
 
     override suspend fun getTaskId(packageName: String): Int? =
         transact(HelperBinderProtocol.TX_GET_TASK_ID) { it.writeString(packageName) }

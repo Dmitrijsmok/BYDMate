@@ -3,6 +3,7 @@ package com.bydmate.app.agent
 import com.bydmate.app.data.nativestack.VehicleKind
 import com.bydmate.app.data.nativestack.VehicleKindMonitor
 import com.bydmate.app.data.repository.SettingsRepository
+import com.bydmate.app.voice.AsrSource
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -48,6 +49,22 @@ class AgentPromptHybridTest {
         assertEquals(AgentOrchestrator.SYSTEM_PROMPT, staticPrompt(null))
         assertEquals(AgentOrchestrator.SYSTEM_PROMPT, staticPrompt(VehicleKind.EV))
         assertEquals(AgentOrchestrator.SYSTEM_PROMPT, staticPrompt(VehicleKind.UNKNOWN))
+    }
+
+    @Test fun latvian_is_answered_in_latvian_only_while_google_listens() = runTest {
+        val tools = mockk<AgentTools>()
+        val repo = mockk<SettingsRepository>()
+        coEvery { repo.isAgentEnabled() } returns true
+        coEvery { tools.schemas() } returns JSONArray()
+        val source = mockk<AsrSource>()
+        for (google in listOf(false, true)) {
+            every { source.isGoogle() } returns google
+            val backend = FakeBackend()
+            AgentOrchestrator(backend, tools, repo).also { it.injectAsrSource(source) }.ask("sveiki")
+            val (static, dynamic) = backend.requests.single().map { it as? AgentMessage.System }
+            assertEquals(AgentOrchestrator.SYSTEM_PROMPT, static!!.content)
+            assertEquals(google, dynamic!!.content.contains(AgentOrchestrator.LATVIAN_RULE))
+        }
     }
 
     @Test fun a_hybrid_may_speak_about_the_tank() = runTest {

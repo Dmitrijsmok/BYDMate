@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 class VoiceModuleSpeechPreRollTest {
     private fun configuredDuration(): Int {
-        val engine = VoiceModule.provideContinuousAsr(mockk<GigaAmModelManager>(), mockk<AsrLoadGuard>())
+        val engine = VoiceModule.provideContinuousAsr(mockk<GigaAmModelManager>(), mockk<AsrLoadGuard>(), mockk())
         return engine.javaClass.getDeclaredField("preRollMs").apply { isAccessible = true }.getInt(engine)
     }
 

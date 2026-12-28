@@ -78,6 +78,7 @@ import androidx.core.content.ContextCompat
 import com.bydmate.app.cluster.DEFAULT_VOICE_KEYCODE
 import com.bydmate.app.cluster.VoiceButtonBinding
 import com.bydmate.app.voice.AgentPersona
+import com.bydmate.app.voice.AsrSource
 import com.bydmate.app.voice.TtsGender
 import com.bydmate.app.voice.TtsVoiceCatalog
 import com.bydmate.app.voice.online.GeminiTtsBackend
@@ -550,6 +551,20 @@ internal fun VoiceSettingsContent(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp)) {
+            val asrSources = listOf(AsrSource.OFFLINE, AsrSource.GOOGLE)
+            SettingChipRow(
+                title = stringResource(R.string.settings_asr_source_label),
+                description = if (state.geminiTtsKeySet) null else stringResource(R.string.settings_asr_source_no_key),
+                options = listOf(
+                    stringResource(R.string.settings_asr_source_offline),
+                    stringResource(R.string.settings_asr_source_google),
+                ),
+                selectedIndex = asrSources.indexOf(state.asrSource).coerceAtLeast(0),
+                onSelect = { viewModel.setAsrSource(asrSources[it]) },
+                enabled = state.geminiTtsKeySet || state.asrSource == AsrSource.GOOGLE,
+            )
+            SettingHint(stringResource(R.string.settings_asr_source_hint))
+            SettingDivider()
             val gigaAmDownloading = state.gigaAmDownloadProgress >= 0
             if (gigaAmDownloading) {
                 // The unpack pulls nothing over the network and runs for minutes on a
