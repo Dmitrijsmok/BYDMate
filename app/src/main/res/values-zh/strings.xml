@@ -133,7 +133,7 @@
     <string name="settings_openrouter_model_selected">模型：%1$s</string>
     <string name="settings_openrouter_model_pick">选择模型</string>
     <string name="settings_exa_section_header">Exa</string>
-    <string name="settings_exa_search_hint">供语音智能体进行网络搜索。没有密钥时，搜索通过 OpenRouter 进行</string>
+    <string name="settings_exa_search_hint">供语音智能体进行网络搜索。没有密钥时，搜索通过 OpenRouter 或 z.ai 进行，否则使用 Exa 的免费搜索（额度较小）。密钥：dashboard.exa.ai</string>
 
     <!-- Settings: Model picker dialog -->
     <string name="settings_model_picker_title">选择模型</string>

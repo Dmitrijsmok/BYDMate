@@ -189,13 +189,14 @@ private class SpeechTicks(private val onVadSpeechStart: () -> Unit) {
     }
 }
 
-/** Decodes one segment of a collection and emits its text, if any. */
+/** Decodes one segment of a collection and emits its text, or that there was none. */
 private suspend fun FlowCollector<ContinuousAsrEvent>.emitDecoded(
     recognizer: RecognizerHandle, segment: FloatArray, noise: NoiseGate,
 ) {
+    emit(ContinuousAsrEvent.Decoding)
     val text = recognizer.decode(segment)
     noise.onSegment()
-    if (text.isNotBlank()) emit(ContinuousAsrEvent.Utterance(text))
+    emit(if (text.isNotBlank()) ContinuousAsrEvent.Utterance(text) else ContinuousAsrEvent.NoText)
 }
 
 /** GigaAM v3 Russian nemo-CTC recognizer segmented by a silero VAD, for the continuous voice

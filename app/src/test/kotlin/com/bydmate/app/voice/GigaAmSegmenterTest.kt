@@ -96,6 +96,16 @@ class GigaAmSegmenterTest {
         assertSame(segment, recognizer.lastSamples)
     }
 
+    @Test fun `a decoded phrase without words is reported as such`() = runTest {
+        val vad = FakeVadHandle(listOf(FakeVadHandle.FrameScript(speech = false, segment = floatArrayOf(0.1f))))
+        val engine = GigaAmAsrEngine(readyModelManager(), { FakeRecognizerHandle(" ") }, { vad })
+
+        val events = engine.transcribe(List(1) { ShortArray(320) }.asFlow()).toList()
+            .filter { it !is ContinuousAsrEvent.SilenceTick }
+
+        assertEquals(listOf(ContinuousAsrEvent.Decoding, ContinuousAsrEvent.NoText), events)
+    }
+
     @Test fun `silence ticks grow monotonically over 1000ms of silence`() = runTest {
         // 320 samples at 16kHz = 20ms/frame; 50 frames = 1000ms.
         val vad = FakeVadHandle(List(50) { FakeVadHandle.FrameScript(speech = false) })

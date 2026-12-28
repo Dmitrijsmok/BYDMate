@@ -754,7 +754,8 @@ class AgentTools @Inject constructor(
 
     // --- web_search ---
 
-    // Exa failure falls through to the primary connection's native search; only when the
+    // Exa failure falls through to the primary connection's native search, then to Exa's free
+    // search without a key (a custom connection has no search of its own); only when the
     // whole chain fails does it collapse to the fixed Russian string: raw Throwable
     // messages from search engines are English and must never reach the LLM.
     private suspend fun webSearch(args: JSONObject): String {
@@ -767,7 +768,11 @@ class AgentTools @Inject constructor(
             exaSearchClient.search(exaKey, query).onSuccess { return it }
             // Exa failed: fall through to the primary connection's native search.
         }
-        return nativeSearch(query)
+        nativeSearch(query).takeIf { it != SEARCH_ERROR }?.let { return it }
+        return exaSearchClient.searchWithoutKey(query).getOrElse {
+            Log.w(TAG, "web search without a key failed: ${it.message}")
+            if (it is ExaFreeLimitException) SEARCH_LIMIT_ERROR else SEARCH_ERROR
+        }
     }
 
     /** Native search of the PRIMARY connection; custom connections have none. */
@@ -2646,6 +2651,8 @@ class AgentTools @Inject constructor(
             """{"error":"укажи period (day/week/month) или даты from и to в формате ГГГГ-ММ-ДД"}"""
         private const val OK = """{"ok":true}"""
         private const val SEARCH_ERROR = """{"error":"поиск недоступен"}"""
+        private const val SEARCH_LIMIT_ERROR = """{"error":"лимит бесплатного поиска исчерпан, """ +
+            """нужен свой ключ Exa, его вводят в Настройки, Интеграции"}"""
         private const val MAX_AUTOMATIONS = 50
         // The display names buildTrigger gives a service_start and a Gear == 4 trigger.
         private val AGENT_POWER_LABELS = PowerStateRuleMigration.Labels("Запуск приложения", "Gear == D")

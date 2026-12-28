@@ -64,8 +64,9 @@ open class SettingsRepository @Inject constructor(
         const val KEY_POWERSTATE_RULE_MIGRATION = "powerstate_rule_migration_v1"
         const val KEY_OPENROUTER_API_KEY = "openrouter_api_key"
         const val KEY_OPENROUTER_MODEL = "openrouter_model"
-        /** Exa (api.exa.ai) BYOK for the web_search tool. Blank = openrouter:web_search server tool
-         *  (billed from OpenRouter credits); non-blank = Exa. */
+        /** Exa (api.exa.ai) BYOK for the web_search tool. Blank = the primary connection's own
+         *  search (openrouter:web_search is billed from OpenRouter credits), then Exa's free search
+         *  without a key; non-blank = Exa. */
         const val KEY_EXA_API_KEY = "exa_api_key"
         // Wave J: multi-provider LLM connections for the voice agent
         const val KEY_ZAI_API_KEY = "zai_api_key"

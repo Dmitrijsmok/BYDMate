@@ -233,7 +233,7 @@
     <string name="settings_openrouter_model_selected">Мадэль: %1$s</string>
     <string name="settings_openrouter_model_pick">Выбраць мадэль</string>
     <string name="settings_exa_section_header">Exa</string>
-    <string name="settings_exa_search_hint">Для пошуку ў інтэрнэце галасавым агентам. Без ключа пошук ідзе праз OpenRouter</string>
+    <string name="settings_exa_search_hint">Для пошуку ў інтэрнэце галасавым агентам. Без ключа пошук ідзе праз OpenRouter або z.ai, інакш праз бясплатны пошук Exa з невялікім лімітам. Ключ: dashboard.exa.ai</string>
 
     <!-- Settings: Model picker dialog -->
     <string name="settings_model_picker_title">Выбар мадэлі</string>

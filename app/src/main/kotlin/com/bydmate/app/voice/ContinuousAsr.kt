@@ -8,6 +8,10 @@ sealed interface ContinuousAsrEvent {
     data class Utterance(val text: String) : ContinuousAsrEvent
     object SpeechStart : ContinuousAsrEvent
     data class SilenceTick(val silentMs: Long) : ContinuousAsrEvent
+    /** A phrase is complete and is being decoded now: [Utterance] or [NoText] follows. */
+    object Decoding : ContinuousAsrEvent
+    /** The decoded phrase had no text in it. */
+    object NoText : ContinuousAsrEvent
 }
 
 interface ContinuousAsr {

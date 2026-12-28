@@ -233,7 +233,7 @@
     <string name="settings_openrouter_model_selected">Model: %1$s</string>
     <string name="settings_openrouter_model_pick">Wybierz model</string>
     <string name="settings_exa_section_header">Exa</string>
-    <string name="settings_exa_search_hint">Do wyszukiwania w internecie przez asystenta głosowego. Bez klucza wyszukiwanie idzie przez OpenRouter</string>
+    <string name="settings_exa_search_hint">Do wyszukiwania w internecie przez asystenta głosowego. Bez klucza wyszukiwanie idzie przez OpenRouter lub z.ai, w przeciwnym razie przez bezpłatne wyszukiwanie Exa z małym limitem. Klucz: dashboard.exa.ai</string>
 
     <!-- Settings: Model picker dialog -->
     <string name="settings_model_picker_title">Wybór modelu</string>
