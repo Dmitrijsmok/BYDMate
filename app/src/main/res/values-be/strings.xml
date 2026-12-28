@@ -233,7 +233,7 @@
     <string name="settings_openrouter_model_selected">Мадэль: %1$s</string>
     <string name="settings_openrouter_model_pick">Выбраць мадэль</string>
     <string name="settings_exa_section_header">Exa</string>
-    <string name="settings_exa_search_hint">Для пошуку ў інтэрнэце галасавым агентам. Без ключа пошук ідзе праз OpenRouter</string>
+    <string name="settings_exa_search_hint">Для пошуку ў інтэрнэце галасавым агентам. Без ключа пошук ідзе праз OpenRouter або z.ai, інакш праз Google з ключом Google AI Studio (ён жа для голасу Gemini) або праз бясплатны пошук Exa з невялікім лімітам. Ключ: dashboard.exa.ai</string>
 
     <!-- Settings: Model picker dialog -->
     <string name="settings_model_picker_title">Выбар мадэлі</string>
@@ -1462,7 +1462,7 @@
     <!-- TTS: keys for online voices (Wave N) -->
     <string name="settings_tts_keys_header">Ключы для анлайн-галасоў</string>
     <string name="settings_tts_keys_openrouter_hint">Ключ і мадэль бяруцца з раздзела «Інтэграцыі» → «AI падключэнні».</string>
-    <string name="settings_gemini_studio_key_hint">Бясплатны ключ: aistudio.google.com/apikey. У бясплатнага ўзроўню ёсць ліміт запытаў, а Google можа выкарыстоўваць тэксты адказаў для паляпшэння сваіх прадуктаў.</string>
+    <string name="settings_gemini_studio_key_hint">Бясплатны ключ: aistudio.google.com/apikey. У бясплатнага ўзроўню ёсць ліміт запытаў, а Google можа выкарыстоўваць тэксты адказаў для паляпшэння сваіх прадуктаў. З гэтым жа ключом агент шукае ў інтэрнэце, калі іншага пошуку няма.</string>
     <string name="settings_minimax_provider_label">Правайдар</string>
     <string name="settings_minimax_provider_official">Афіцыйны</string>
     <string name="settings_minimax_provider_fal">fal.ai</string>

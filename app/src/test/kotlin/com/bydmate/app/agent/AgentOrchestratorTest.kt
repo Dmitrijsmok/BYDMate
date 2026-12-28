@@ -527,4 +527,20 @@ class AgentOrchestratorTest {
         val sys = (backend.requests.single()[1] as AgentMessage.System).content
         assertFalse(sys, sys.contains("сколько до дома"))
     }
+
+    @Test fun currency_from_settings_is_in_the_dynamic_system_message() = runTest {
+        coEvery { repo.getCurrency() } returns SettingsRepository.Currency("EUR", "€")
+        val backend = FakeBackend(replies = ArrayDeque(listOf(answer("Около 60 евро"))))
+        orchestrator(backend).ask("сколько стоит Kinect?")
+        val (static, dynamic) = backend.requests.single().filterIsInstance<AgentMessage.System>().map { it.content }
+        assertTrue(dynamic, dynamic.contains("Валюта водителя: евро (EUR)"))
+        assertEquals(AgentOrchestrator.SYSTEM_PROMPT, static)
+    }
+
+    @Test fun unreadable_currency_does_not_break_the_turn() = runTest {
+        coEvery { repo.getCurrency() } throws IllegalStateException("db")
+        val backend = FakeBackend(replies = ArrayDeque(listOf(answer("ок"))))
+        assertEquals(AgentResult.Answer("ок"), orchestrator(backend).ask("привет"))
+        assertFalse((backend.requests.single()[1] as AgentMessage.System).content.contains("Валюта"))
+    }
 }

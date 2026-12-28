@@ -158,8 +158,46 @@ class AgentToolsSearchTest {
         assertEquals("в Москве +20", out)
     }
 
-    // (5) No Exa key, primary = custom -> fixed error (custom connections have no native search).
-    @Test fun execute_web_search_without_exa_primary_custom_reports_fixed_error() = runTest {
+    // (5) No Exa key, primary = custom (no native search) -> Exa's free search without a key.
+    @Test fun execute_web_search_primary_custom_uses_search_without_key() = runTest {
+        coEvery { settingsRepository.getString(SettingsRepository.KEY_EXA_API_KEY, "") } returns ""
+        val conn = LlmConnection(LlmConnectionResolver.ID_CUSTOM, "Своё", "https://example.com/v1", "ck", "custom-model")
+        coEvery { llmConnections.primary() } returns conn
+        coEvery { exa.searchWithoutKey("цена EUR") } returns Result.success("""{"results":"t"}""")
+        val out = JSONObject(tools().execute(AgentToolCall("1", "web_search", """{"query":"цена EUR"}""")))
+        assertEquals("t", out.getString("results"))
+    }
+
+    @Test fun execute_web_search_gemini_key_is_used_before_the_free_search() = runTest {
+        coEvery { settingsRepository.getString(SettingsRepository.KEY_EXA_API_KEY, "") } returns ""
+        coEvery { settingsRepository.getString(SettingsRepository.KEY_GEMINI_TTS_KEY, "") } returns " gk "
+        coEvery { llmConnections.primary() } returns
+            LlmConnection(LlmConnectionResolver.ID_CUSTOM, "Своё", "https://example.com/v1", "ck", "custom-model")
+        val gemini = mockk<GeminiSearchClient>()
+        coEvery { gemini.search("gk", "x") } returns Result.success("""{"results":"g"}""")
+        val tools = tools().also { it.injectGeminiSearch(gemini) }
+        assertEquals("g", JSONObject(tools.execute(AgentToolCall("1", "web_search", """{"query":"x"}""")))
+            .getString("results"))
+        coVerify(exactly = 0) { exa.searchWithoutKey(any()) }
+
+        // Google refused: the free search answers.
+        coEvery { gemini.search("gk", "x") } returns Result.failure(RuntimeException("Gemini HTTP 429"))
+        coEvery { exa.searchWithoutKey("x") } returns Result.success("""{"results":"e"}""")
+        assertEquals("e", JSONObject(tools.execute(AgentToolCall("2", "web_search", """{"query":"x"}""")))
+            .getString("results"))
+    }
+
+    @Test fun execute_web_search_free_limit_tells_about_the_key() = runTest {
+        coEvery { settingsRepository.getString(SettingsRepository.KEY_EXA_API_KEY, "") } returns ""
+        coEvery { llmConnections.primary() } returns null
+        coEvery { exa.searchWithoutKey(any()) } returns Result.failure(ExaFreeLimitException())
+        val out = JSONObject(tools().execute(AgentToolCall("1", "web_search", """{"query":"x"}""")))
+        assertTrue(out.getString("error").contains("ключ Exa"))
+    }
+
+    // (5a) The free search failed too -> fixed error.
+    @Test fun execute_web_search_whole_chain_failed_reports_fixed_error() = runTest {
+        coEvery { exa.searchWithoutKey(any()) } returns Result.failure(RuntimeException("HTTP 500"))
         coEvery { settingsRepository.getString(SettingsRepository.KEY_EXA_API_KEY, "") } returns ""
         val conn = LlmConnection(LlmConnectionResolver.ID_CUSTOM, "Своё", "https://example.com/v1", "ck", "custom-model")
         coEvery { llmConnections.primary() } returns conn
@@ -173,6 +211,7 @@ class AgentToolsSearchTest {
     @Test fun execute_web_search_without_exa_no_primary_reports_fixed_error() = runTest {
         coEvery { settingsRepository.getString(SettingsRepository.KEY_EXA_API_KEY, "") } returns ""
         coEvery { llmConnections.primary() } returns null
+        coEvery { exa.searchWithoutKey(any()) } returns Result.failure(RuntimeException("offline"))
         val out = JSONObject(tools().execute(AgentToolCall("1", "web_search", """{"query":"x"}""")))
         assertEquals("поиск недоступен", out.getString("error"))
     }

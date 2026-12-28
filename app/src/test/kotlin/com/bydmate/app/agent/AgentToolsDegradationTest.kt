@@ -89,6 +89,7 @@ class AgentToolsDegradationTest {
     @Test fun web_search_settings_failure_reports_fixed_russian_error() = runTest {
         coEvery { settingsRepository.getString(SettingsRepository.KEY_EXA_API_KEY, "") } throws
             RuntimeException("prefs corrupt")
+        coEvery { exa.searchWithoutKey("x") } returns Result.failure(RuntimeException("offline"))
         val out = JSONObject(tools().execute(call("web_search", """{"query":"x"}""")))
         assertEquals("поиск недоступен", out.getString("error"))
     }

@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -986,6 +988,39 @@ class VoiceControllerSessionTest {
         rawFrames.tryEmit(ShortArray(1600) { 5 })
         awaitTrue { updates.isNotEmpty() }
         assertEquals(listOf("Слушаю"), updates)
+        controller.onPttPressed()
+        awaitTrue { !controller.listening.value }
+    }
+
+    @Test fun `the icon is green only while a phrase would be taken`() {
+        val fakeAsr = FakeContinuousAsr(ready = true)
+        val dispatcher = mockk<ActionDispatcher>(relaxed = true)
+        coEvery { dispatcher.dispatch(any<ActionDef>(), any()) } returns DispatchResult(true)
+        val rawFrames = MutableSharedFlow<ShortArray>(extraBufferCapacity = 32)
+        val audioCapture = mockk<AudioCapture>(relaxed = true).also { it.stubFrames(rawFrames) }
+        val controller = makeController(fakeAsr, dispatcher, audioCapture = audioCapture, context = stubbedContext())
+        val looks = Collections.synchronizedList(mutableListOf<MicLook>())
+        controller.showMicLook = { looks.add(it) }
+
+        controller.onPttPressed()
+        awaitSubscribed(rawFrames)
+        awaitSubscribed(fakeAsr.events)
+        assertEquals(listOf(MicLook.PREPARING), looks.toList())
+
+        rawFrames.tryEmit(ShortArray(1600) { 5 })
+        awaitTrue { looks.size == 2 }
+        // Heard something without words: busy while decoding, then listening again.
+        fakeAsr.events.tryEmit(ContinuousAsrEvent.Decoding)
+        fakeAsr.events.tryEmit(ContinuousAsrEvent.NoText)
+        awaitTrue { looks.size == 4 }
+        fakeAsr.events.tryEmit(ContinuousAsrEvent.Decoding)
+        fakeAsr.events.tryEmit(ContinuousAsrEvent.Utterance("закрой окна"))
+        awaitTrue { looks.size == 6 }
+
+        assertEquals(
+            listOf(MicLook.PREPARING, MicLook.LISTENING, MicLook.BUSY, MicLook.LISTENING, MicLook.BUSY, MicLook.LISTENING),
+            looks.toList(),
+        )
         controller.onPttPressed()
         awaitTrue { !controller.listening.value }
     }
@@ -2162,7 +2197,8 @@ class VoiceControllerSessionTest {
             warmGate.await(5, TimeUnit.SECONDS)
             if (!warmFails) warm = true
         }
-        override fun transcribe(pcm: Flow<ShortArray>): Flow<ContinuousAsrEvent> = events
+        override fun transcribe(pcm: Flow<ShortArray>): Flow<ContinuousAsrEvent> =
+            merge(events, pcm.transform { })
     }
 
     /** The warm-up job has started the session and is done: presses count again from here. */
@@ -2174,7 +2210,10 @@ class VoiceControllerSessionTest {
     @Test fun `android 10 - listening waits for the warm-up and starts right after it`() {
         val asr = WarmingAsr(requiresWarm = true)
         val earcon = mockk<VoiceEarcon>(relaxed = true)
-        val controller = makeController(asr, mockk(relaxed = true), earcon = earcon, context = stubbedContext())
+        val rawFrames = MutableSharedFlow<ShortArray>(extraBufferCapacity = 32)
+        val audioCapture = mockk<AudioCapture>(relaxed = true).also { it.stubFrames(rawFrames) }
+        val controller = makeController(asr, mockk(relaxed = true), earcon = earcon,
+            audioCapture = audioCapture, context = stubbedContext())
         val shown = Collections.synchronizedList(mutableListOf<String>())
         val updates = Collections.synchronizedList(mutableListOf<String>())
         controller.showListeningOverlay = { text -> shown.add(text) }
@@ -2185,13 +2224,20 @@ class VoiceControllerSessionTest {
 
         assertEquals(listOf("Думаю"), shown)
         assertFalse(controller.listening.value)
+        assertTrue(controller.inUse())
         verify(exactly = 0) { earcon.ok() }
 
         asr.warmGate.countDown()
         awaitStartedAfterWarmUp(controller)
-        awaitSubscribed(asr.events)
+        awaitSubscribed(rawFrames)
 
         assertEquals(MIC_OPENING, updates.first())
+        // The cue means "speak now": not before the microphone delivers a signal, and only once.
+        rawFrames.tryEmit(ShortArray(1600))
+        verify(exactly = 0) { earcon.ok() }
+        rawFrames.tryEmit(ShortArray(1600) { 5 })
+        rawFrames.tryEmit(ShortArray(1600) { 5 })
+        awaitTrue { updates.contains("Слушаю") }
         verify(exactly = 1) { earcon.ok() }
         controller.onPttPressed()
         awaitTrue { !controller.listening.value }

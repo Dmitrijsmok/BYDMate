@@ -42,7 +42,11 @@ class VoiceAutomationActions @Inject @Suppress("LongParameterList") constructor(
     internal var nowMs: () -> Long = { System.currentTimeMillis() }
     internal var isOrbShowing: () -> Boolean = { ListeningOverlay.isShowing() }
     internal var canShowOrb: () -> Boolean = { ListeningOverlay.canShow(context) }
-    internal var showOrb: suspend (String) -> Unit = { ListeningOverlay.show(context, it) }
+    // No session behind this orb: the icon must not look as if the driver were being heard.
+    internal var showOrb: suspend (String) -> Unit = {
+        ListeningOverlay.setMicLook(MicLook.BUSY)
+        ListeningOverlay.show(context, it)
+    }
     internal var showOrbAnswer: (String) -> Unit = { ListeningOverlay.showAnswer(it) }
     internal var hideOrb: () -> Unit = { ListeningOverlay.hide() }
 

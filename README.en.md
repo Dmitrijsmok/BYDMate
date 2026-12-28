@@ -516,8 +516,8 @@ The English offline commands were removed, the list is Russian only. The app's i
 | OpenRouter | Any one LLM key is enough; OpenRouter is recommended for speed | The agent's brain. Fast models (Gemini Flash, for example) answer almost instantly, price: fractions of a cent per request |
 | z.ai | Free alternative | The agent's brain, glm-4.7-flash model, free but noticeably slower |
 | Your own server | Alternative | Any OpenAI-compatible endpoint: URL, key, model |
-| Exa | No | Better web search. Without it, "search the web" runs through the LLM provider's built-in search |
-| Google AI Studio | No | Free Gemini online voice. Key: aistudio.google.com/apikey. Does not affect the agent |
+| Exa | No | Better web search. Without it, "search the web" runs through OpenRouter's or z.ai's built-in search, and with your own server through Google with the Google AI Studio key or Exa's free search without a key (small limit) |
+| Google AI Studio | No | Free Gemini online voice. Key: aistudio.google.com/apikey. The agent also searches Google with it when it has no other search; on a free key this does not work for every account |
 | MiniMax | No | Only for the MiniMax online voice, does not affect the agent |
 
 All keys are entered in the app and stored locally, there are none in the code or in the secrets repository.
@@ -1100,7 +1100,7 @@ autoservice (command writes) ←  AutomationEngine   ←  Rules (Room DB)
 | Feature | Destination | What is sent | When active |
 |---|---|---|---|
 | Voice agent (LLM) | OpenRouter / z.ai / your own server | command text, vehicle state (SOC, climate, etc.), GPS coordinates for navigation requests | only after setting up a provider |
-| Agent web search | Exa / z.ai / OpenRouter | search query text | a key is entered and the agent called the tool |
+| Agent web search | Exa / z.ai / OpenRouter / Google AI Studio | search query text | the agent called the tool; without any key the query goes to Exa's free search |
 | Weather (agent) | Open-Meteo | GPS coordinates or a place name (geocoding) | the agent called the tool |
 | Charging stations (agent) | Overpass (overpass-api.de, overpass.openstreetmap.fr); for Belarus also beta.by and Malanka | GPS coordinates go to Overpass; from beta.by and Malanka the common station list is downloaded, coordinates do not go there | the agent called the tool |
 | "Where am I" (agent) | Overpass; if it does not answer, Nominatim (nominatim.openstreetmap.org) | GPS coordinates | the agent called the tool |

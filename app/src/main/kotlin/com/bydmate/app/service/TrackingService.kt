@@ -118,6 +118,7 @@ class TrackingService : Service(), LocationListener {
     @Inject lateinit var helperClient: com.bydmate.app.data.vehicle.HelperClient
     @Inject lateinit var motorPresence: com.bydmate.app.data.nativestack.MotorPresence
     @Inject lateinit var continuousAsr: com.bydmate.app.voice.ContinuousAsr
+    @Inject lateinit var voiceController: dagger.Lazy<com.bydmate.app.voice.VoiceController>
     @Inject lateinit var asrLoadGuard: com.bydmate.app.voice.AsrLoadGuard
     @Inject lateinit var gigaAmModelManager: com.bydmate.app.voice.GigaAmModelManager
     @Inject lateinit var voiceGate: com.bydmate.app.voice.VoiceGate
@@ -288,6 +289,7 @@ class TrackingService : Service(), LocationListener {
         private const val NOTIFICATION_ID = 1
         private const val A11Y_ATTEMPTS_ANDROID10 = 2
         private const val A11Y_RECOVERY_TRACE_FLUSH_MS = 500L
+        private const val VOICE_IN_USE_POLL_MS = 500L
         private const val VEHICLE_WRITE_LOG_KEEP = 500
         private const val CHANNEL_ID = "bydmate_tracking"
         // Opt-in "quiet" channel (IMPORTANCE_MIN): the mandatory foreground notification collapses
@@ -2008,6 +2010,13 @@ class TrackingService : Service(), LocationListener {
                 "(${last.reasserts.count { it }}/${last.reasserts.size} OK) but the framework did not bind " +
                 "(AOSP Q mBindingServices)")
             startA11yStuckWatch()
+            // The recovery kills this process ~15 s after the start, when a driver may already be
+            // talking to the agent: let the session end first, then look again whether it is needed.
+            if (voiceController.get().inUse()) {
+                Trace.event(TraceArea.APP, "a11y-recovery-wait", "cause" to "voice")
+                while (voiceController.get().inUse()) kotlinx.coroutines.delay(VOICE_IN_USE_POLL_MS)
+                if (starServiceRunning()) return
+            }
             // Only in-framework way out: IActivityManager.forceStopPackage on ourselves, which runs
             // PackageMonitor.onHandleForceStop and clears mBindingServices. The daemon does it and
             // restarts us, so this call kills our own process - mark the attempt BEFORE it.

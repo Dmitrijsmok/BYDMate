@@ -14,6 +14,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.util.Currency
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
@@ -189,13 +190,30 @@ class AgentOrchestrator @Inject constructor(
      * [MOVING_TAG]). A detached turn (automation rule, not the driver) carries no memory —
      * neither the driver facts nor today's exchanges.
      */
-    private fun systemMessages(includeMemory: Boolean = true): List<AgentMessage> {
+    private suspend fun systemMessages(includeMemory: Boolean = true): List<AgentMessage> {
         val dynamic = "Сегодня " + SimpleDateFormat("d MMMM yyyy 'года,' EEEE", Locale("ru"))
-            .format(Date(nowMs())) + "." +
+            .format(Date(nowMs())) + "." + currencyRule() +
             AgentPersonaPrompt.block(identity()) +
             (if (includeMemory) memoryBlock() + dayMemory.promptBlock(nowMs()) else "")
         val static = if (vehicleKindMonitor?.kind?.value == VehicleKind.HYBRID) HYBRID_SYSTEM_PROMPT else SYSTEM_PROMPT
         return listOf(AgentMessage.System(static), AgentMessage.System(dynamic))
+    }
+
+    /** The driver's own currency from Settings: without it the model prices everything in roubles,
+     *  because the conversation is in Russian. Empty when the setting cannot be read. */
+    private suspend fun currencyRule(): String {
+        val code = try {
+            settingsRepository.getCurrency().code
+        } catch (ce: kotlin.coroutines.cancellation.CancellationException) {
+            throw ce
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            Log.w(TAG, "currency is not readable: ${e.message}")
+            return ""
+        }
+        val name = runCatching { Currency.getInstance(code).getDisplayName(Locale("ru")) }.getOrDefault(code)
+        return "\nВалюта водителя: $name ($code). Любые цены и стоимость, в том числе cost из инструментов, " +
+            "называй в ней; другую валюту - только если водитель сам её попросил. Ищешь цену через " +
+            "web_search - укажи в запросе $code. Нашёл цену в другой валюте - пересчитай и скажи, что это примерно."
     }
 
     /** The LLM/tool loop shared by [ask] (live, persistent history) and [askDetached]

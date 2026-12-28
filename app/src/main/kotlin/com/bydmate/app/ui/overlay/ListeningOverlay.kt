@@ -44,13 +44,16 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.bydmate.app.R
 import com.bydmate.app.cluster.SteeringWheelKeyService
 import com.bydmate.app.data.local.LocalePreferences
+import com.bydmate.app.ui.theme.AccentBlue
 import com.bydmate.app.ui.theme.AccentGreen
 import com.bydmate.app.ui.theme.CardBorder
 import com.bydmate.app.ui.theme.CardSurface
+import com.bydmate.app.ui.theme.SocRed
 import com.bydmate.app.ui.theme.TextMuted
 import com.bydmate.app.ui.theme.TextPrimary
 import com.bydmate.app.ui.theme.WithAppFontScale
 import com.bydmate.app.util.appLocalizedContext
+import com.bydmate.app.voice.MicLook
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
@@ -70,6 +73,10 @@ import kotlinx.coroutines.withContext
  * v4.1: the status surface is intentionally minimal: one non-touchable microphone icon fixed in
  * the upper-left, matching the stock BYD assistant placement. The "Слушаю/Думаю" pill text is not
  * rendered anymore; the transcript/answer dialog stays below the icon. Alice remains independent.
+ *
+ * v4.2: the icon's color is the session's state ([MicLook]): green only while the driver is really
+ * heard, grey while the microphone opens, blue while a phrase is recognized or answered, red when
+ * the microphone delivers silence. In the red state the reason is also shown as text.
  */
 object ListeningOverlay {
 
@@ -87,12 +94,30 @@ object ListeningOverlay {
     private val heardState = MutableStateFlow<String?>(null)   // "Ты: …" row text (no label)
     private val answerState = MutableStateFlow<String?>(null)  // "Агент: …" row text (no label)
     private val labelsState = MutableStateFlow("" to "")
+    private val lookState = MutableStateFlow(MicLook.PREPARING)
+    // Repaints the attached icon; null while no real window was attached. Main thread only.
+    private var paintIcon: ((MicLook) -> Unit)? = null
 
     // Test-visible reads of the dialog state; the flows themselves stay private so only the three
     // mutators below can change them.
     internal val heardText: String? get() = heardState.value
     internal val answerText: String? get() = answerState.value
     internal val dialogLabels: Pair<String, String> get() = labelsState.value
+    internal val micLook: MicLook get() = lookState.value
+
+    /** Sets the icon's look; kept for the next window when none is shown. Any thread. */
+    fun setMicLook(look: MicLook) {
+        lookState.value = look
+        // The posted repaint reads the latest look, so a late one never paints an old state.
+        poster(Runnable { paintIcon?.invoke(lookState.value) })
+    }
+
+    internal fun lookColor(look: MicLook): Color = when (look) {
+        MicLook.PREPARING -> TextMuted
+        MicLook.LISTENING -> AccentGreen
+        MicLook.BUSY -> AccentBlue
+        MicLook.SILENT -> SocRed
+    }
 
     fun relocale(context: Context) {
         val lc = context.appLocalizedContext()
@@ -275,15 +300,19 @@ object ListeningOverlay {
         val dialogOwner = OverlayLifecycleOwner().also { it.onCreate() }
         val micView = ImageView(context).apply {
             setImageResource(android.R.drawable.ic_btn_speak_now)
-            imageTintList = ColorStateList.valueOf(AccentGreen.toArgb())
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(micPaddingPx, micPaddingPx, micPaddingPx, micPaddingPx)
-            background = GradientDrawable().apply {
+        }
+        val paint: (MicLook) -> Unit = { look ->
+            val color = lookColor(look).toArgb()
+            micView.imageTintList = ColorStateList.valueOf(color)
+            micView.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(CardSurface.copy(alpha = 0.94f).toArgb())
-                setStroke((density.coerceAtLeast(1f)).toInt(), AccentGreen.toArgb())
+                setStroke((density.coerceAtLeast(1f)).toInt(), color)
             }
         }
+        paint(lookState.value)
         val dialogView = ComposeView(context)
 
         dialogView.apply {
@@ -294,6 +323,7 @@ object ListeningOverlay {
         }
 
         wm.addView(micView, micParams)
+        paintIcon = paint
         Log.i(TAG, "mic overlay attached type=${micParams.type} host=${context.javaClass.simpleName} x=$left y=$top size=$micSizePx")
         wm.addView(dialogView, dialogParams)
         Log.i(TAG, "dialog overlay attached type=${dialogParams.type} x=$left y=${top + pillOffsetPx}")
@@ -302,6 +332,12 @@ object ListeningOverlay {
             listOf(
                 RealOverlayHandle(wm, micView),
                 RealOverlayHandle(wm, dialogView, dialogOwner),
+                object : OverlayHandle {
+                    // Only its own: a newer window may already have replaced it.
+                    override fun destroy() {
+                        if (paintIcon === paint) paintIcon = null
+                    }
+                },
             ),
         )
     }
@@ -311,7 +347,10 @@ object ListeningOverlay {
         val (youLabel, agentLabel) = labelsState.collectAsState().value
         val heard by heardState.collectAsState()
         val answer by answerState.collectAsState()
-        if (heard != null || answer != null) {
+        val look by lookState.collectAsState()
+        val status by textState.collectAsState()
+        val warning = status.takeIf { look == MicLook.SILENT && it.isNotEmpty() }
+        if (heard != null || answer != null || warning != null) {
             // The dialog window is WRAP_CONTENT and NOT_TOUCHABLE, so there is nothing to scroll:
             // the block simply grows with the answer until it would cover half the screen.
             val maxHeight = (LocalConfiguration.current.screenHeightDp * DIALOG_MAX_HEIGHT_FRACTION).dp
@@ -324,6 +363,7 @@ object ListeningOverlay {
                     .border(1.dp, CardBorder, RoundedCornerShape(10.dp))
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
+                warning?.let { Text(text = it, fontSize = 13.sp, color = lookColor(MicLook.SILENT)) }
                 heard?.let { DialogRow(label = youLabel, labelColor = TextMuted, text = it) }
                 answer?.let { DialogRow(label = agentLabel, labelColor = AccentGreen, text = it) }
             }

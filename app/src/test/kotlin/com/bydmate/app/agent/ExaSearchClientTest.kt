@@ -53,4 +53,26 @@ class ExaSearchClientTest {
         val result = client.search("bad-key", "query")
         assertTrue(result.isFailure)
     }
+
+    private fun sse(result: String) = "event: message\ndata: {\"result\":$result,\"jsonrpc\":\"2.0\",\"id\":1}\n\n"
+
+    @Test fun without_key_reads_the_text_of_the_event() = runTest {
+        val body = sse("""{"content":[{"type":"text","text":"Title: Kinect"},{"type":"text","text":"60 EUR"}]}""")
+        val result = ExaSearchClient(clientFor(body = body)).searchWithoutKey("kinect")
+        assertEquals("Title: Kinect\n60 EUR", JSONObject(result.getOrThrow()).getString("results"))
+    }
+
+    // The live answer of mcp.exa.ai on 2026-12-28: HTTP 200 with the limit in the result.
+    @Test fun without_key_rate_limited_result_is_the_free_limit() = runTest {
+        val body = sse("""{"_meta":{"ai.exa/rateLimited":true},"content":[{"type":"text","text":"limit"}],"isError":true}""")
+        val result = ExaSearchClient(clientFor(body = body)).searchWithoutKey("q")
+        assertTrue(result.exceptionOrNull() is ExaFreeLimitException)
+    }
+
+    @Test fun without_key_http_429_is_the_free_limit_and_other_errors_are_not() = runTest {
+        assertTrue(ExaSearchClient(clientFor(status = 429)).searchWithoutKey("q").exceptionOrNull() is ExaFreeLimitException)
+        val other = ExaSearchClient(clientFor(body = sse("""{"content":[{"text":"boom"}],"isError":true}""")))
+            .searchWithoutKey("q")
+        assertTrue(other.isFailure && other.exceptionOrNull() !is ExaFreeLimitException)
+    }
 }

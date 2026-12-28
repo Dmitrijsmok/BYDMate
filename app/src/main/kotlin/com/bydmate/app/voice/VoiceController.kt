@@ -159,6 +159,10 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
      */
     fun sessionActive(): Boolean = listening.value || busy.get()
 
+    /** [sessionActive], or a press still waiting for the warm-up: the driver is using the voice
+     *  right now, so the process must not be restarted under them (TrackingService). */
+    fun inUse(): Boolean = sessionActive() || warmupJob?.isActive == true
+
     /**
      * Music hand-off for the physical mic-button Alice route: audio focus for the whole external
      * assistant lifecycle (see [AudioCapture.holdFocusForExternalAssistant]), never a volume duck,
@@ -194,8 +198,14 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
     }
 
     /** The pill follows the real microphone: "Слушаю" on its first signal, a warning when Android
-     *  hands the session nothing but silence (the mic is held by another app). */
-    private fun onMicLiveness(event: MicLiveness.Event, traceId: Long) {
+     *  hands the session nothing but silence (the mic is held by another app). [cue] plays with
+     *  the first signal where the start cue waits for it ([startContinuousSession]). */
+    private fun onMicLiveness(event: MicLiveness.Event, traceId: Long, cue: Boolean) {
+        micLook.update {
+            live = event == MicLiveness.Event.LIVE
+            silent = event == MicLiveness.Event.SILENT
+        }
+        if (cue) earcon.ok()
         val (text, trace) = when (event) {
             MicLiveness.Event.LIVE -> R.string.voice_listening to "mic-live"
             MicLiveness.Event.SILENT -> R.string.voice_mic_silent to "mic-silent"
@@ -326,6 +336,8 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
     internal var showListeningOverlay: suspend (String) -> Unit = { text -> ListeningOverlay.show(context, text) }
     internal var updateListeningOverlay: (String) -> Unit = { text -> ListeningOverlay.update(text) }
     internal var hideListeningOverlay: () -> Unit = { ListeningOverlay.hide() }
+    internal var showMicLook: (MicLook) -> Unit = { look -> ListeningOverlay.setMicLook(look) }
+    private val micLook = MicLookTracker { look -> showMicLook(look) }
 
     // Test seams — the running orb dialog block (Wave D2): the recognized user phrase ("Ты: …"),
     // the agent/command answer ("Агент: …"), and clearing both. All three are no-op-safe when the
@@ -451,6 +463,7 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
      *  A warm-up that could not finish still starts the session: its own build then either
      *  works or reports the failure the usual way. */
     private fun startContinuousSessionWhenWarm(cause: Long) {
+        micLook.reset()
         warmupJob = scope.launch(Dispatchers.IO) {
             runCatching { showListeningOverlay(appStrings.get(R.string.voice_thinking)) }
             val startedMs = System.currentTimeMillis()
@@ -491,7 +504,11 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
         stopRequested.set(false)
         _state.value = VoiceUiState.Listening
         _listening.value = true
-        earcon.ok()
+        micLook.reset()
+        // Android 10 head units: the cue means "speak now", so it waits for the microphone's first
+        // signal (onMicLiveness). Elsewhere it answers the press, as before.
+        val cueOnLive = continuousAsr.requiresWarmBeforeListening()
+        if (!cueOnLive) earcon.ok()
         // Duck the music the instant the orb appears -- captureSession's own duck fires only after
         // the GigaAM recognizer is constructed (~1.3 s, field defect APK 337). duckMusic() is
         // idempotent (volume already at the duck target returns null), so the inner call becomes
@@ -517,6 +534,7 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
             var wasAudible = false   // capture thread only
             var replyPathWarmupStarted = false
             var micGated = false     // capture thread only
+            var cuePending = cueOnLive // capture thread only
             val echoTail = EchoTailMeter() // capture thread only
             // Silence for the auto-stop: the agent's turn does not count (routing here, playback
             // never reaches the recognizer at all), and the countdown starts over once the turn
@@ -553,6 +571,7 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
                     val gated = inPlaybackWindow(now, lastSpeakingSeenMs + TTS_ECHO_GRACE_MS, audible)
                     if (gated != micGated) {
                         micGated = gated
+                        micLook.update { this.gated = gated }
                         Log.i(TAG, if (gated) "mic gated: playback" else "mic open: playback ended +${now - lastSpeakingSeenMs}ms")
                         if (gated) Trace.event(TraceArea.VOICE, "mic-gated")
                         else Trace.event(TraceArea.VOICE, "mic-open", "after_ms" to now - lastSpeakingSeenMs)
@@ -562,7 +581,11 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
                         Trace.event(TraceArea.VOICE, "echo-tail", "result" to it.removePrefix("echo tail: "))
                     }
                     micLiveness.onFrame(samples, samples.size * MS_PER_SECOND / MIC_SAMPLE_RATE)
-                        ?.let { onMicLiveness(it, traceId) }
+                        ?.let { event ->
+                            val cue = cuePending && event == MicLiveness.Event.LIVE
+                            if (cue) cuePending = false
+                            onMicLiveness(event, traceId, cue)
+                        }
                     micLevel.onFrame(samples)
                     gated
                 }
@@ -608,10 +631,22 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
                             }
                             if (silentMs >= SILENCE_AUTOSTOP_MS && !agentTurn) throw StopSession
                         }
+                        is ContinuousAsrEvent.Decoding -> {
+                            // The decode latency counts from here: a phrase the noise floor ended
+                            // has no silence tick before it, and its own length used to be counted.
+                            lastEventMs = System.currentTimeMillis()
+                            micLook.update { decoding = true }
+                        }
+                        is ContinuousAsrEvent.NoText -> {
+                            micLook.update { decoding = false }
+                            Trace.event(TraceArea.VOICE, "asr-empty",
+                                "asr_ms" to System.currentTimeMillis() - lastEventMs, by = traceId)
+                        }
                         is ContinuousAsrEvent.Utterance -> {
                             utterances++
                             val decodeMs = System.currentTimeMillis() - lastEventMs
                             if (processingUtterance) {
+                                micLook.update { decoding = false }
                                 if (AgentNameMatcher.matches(ev.text, agentIdentity().name)) {
                                     cancellableAskJob?.takeIf { it.isActive }?.let { ask ->
                                         Log.i(TAG, "Barge-in by name")
@@ -630,6 +665,11 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
                                 return@collect
                             }
                             processingUtterance = true
+                            // One change, so the icon never blinks green between the two.
+                            micLook.update {
+                                decoding = false
+                                routing = true
+                            }
                             val job = launch(start = CoroutineStart.LAZY) {
                                 runCatching { updateListeningOverlay(appStrings.get(R.string.voice_thinking)) }
                                 try {
@@ -648,6 +688,8 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
                                     announce("Голос", "Отказ: ${t.message ?: "внутренняя ошибка"}", "Ошибка")
                                 } finally {
                                     routingJob = null
+                                    // Before the flag: once it is clear the next phrase may set the look.
+                                    micLook.update { routing = false }
                                     processingUtterance = false
                                     runCatching { updateListeningOverlay(appStrings.get(R.string.voice_listening)) }
                                     if (stopRequested.get()) session?.cancel()
