@@ -1281,7 +1281,7 @@
     <!-- TTS: keys for online voices (Wave N) -->
     <string name="settings_tts_keys_header">Chaves para vozes online</string>
     <string name="settings_tts_keys_openrouter_hint">A chave e o modelo vêm da seção «Integrações» → «Conexões de IA».</string>
-    <string name="settings_gemini_studio_key_hint">Chave gratuita: aistudio.google.com/apikey. O nível gratuito limita o número de pedidos, e o Google pode usar os textos das respostas para melhorar seus produtos.</string>
+    <string name="settings_gemini_studio_key_hint">Chave gratuita: aistudio.google.com/apikey. O nível gratuito limita o número de pedidos, e o Google pode usar os textos das respostas para melhorar seus produtos. Com a mesma chave o agente busca na internet quando não há outra busca.</string>
     <string name="settings_minimax_provider_label">Provedor</string>
     <string name="settings_minimax_provider_official">Oficial</string>
     <string name="settings_minimax_provider_fal">fal.ai</string>
@@ -1370,7 +1370,7 @@
 
     <!-- Integrations: OpenRouter / Exa / weather attribution -->
     <string name="settings_exa_section_header">Exa</string>
-    <string name="settings_exa_search_hint">Para busca na internet pelo agente de voz. Sem a chave, a busca é feita pelo OpenRouter ou z.ai; caso contrário, pela busca gratuita da Exa, com limite pequeno. Chave: dashboard.exa.ai</string>
+    <string name="settings_exa_search_hint">Para busca na internet pelo agente de voz. Sem a chave, a busca é feita pelo OpenRouter ou z.ai; caso contrário, pelo Google com a chave do Google AI Studio (a mesma da voz Gemini) ou pela busca gratuita da Exa, com limite pequeno. Chave: dashboard.exa.ai</string>
     <string name="settings_weather_attribution">Dados meteorológicos por Open-Meteo.com</string>
 
     <!-- Voice trigger in automations -->

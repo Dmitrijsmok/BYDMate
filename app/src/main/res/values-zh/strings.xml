@@ -133,7 +133,7 @@
     <string name="settings_openrouter_model_selected">模型：%1$s</string>
     <string name="settings_openrouter_model_pick">选择模型</string>
     <string name="settings_exa_section_header">Exa</string>
-    <string name="settings_exa_search_hint">供语音智能体进行网络搜索。没有密钥时，搜索通过 OpenRouter 或 z.ai 进行，否则使用 Exa 的免费搜索（额度较小）。密钥：dashboard.exa.ai</string>
+    <string name="settings_exa_search_hint">供语音智能体进行网络搜索。没有密钥时，搜索通过 OpenRouter 或 z.ai 进行，否则使用 Google AI Studio 密钥（与 Gemini 语音相同）通过 Google 搜索，或使用 Exa 的免费搜索（额度较小）。密钥：dashboard.exa.ai</string>
 
     <!-- Settings: Model picker dialog -->
     <string name="settings_model_picker_title">选择模型</string>
@@ -1428,7 +1428,7 @@
     <!-- TTS: keys for online voices (Wave N) -->
     <string name="settings_tts_keys_header">在线语音密钥</string>
     <string name="settings_tts_keys_openrouter_hint">密钥和模型取自「集成」→「AI 连接」。</string>
-    <string name="settings_gemini_studio_key_hint">免费密钥：aistudio.google.com/apikey。免费层级有请求次数限制，且 Google 可能会将回复文本用于改进其产品。</string>
+    <string name="settings_gemini_studio_key_hint">免费密钥：aistudio.google.com/apikey。免费层级有请求次数限制，且 Google 可能会将回复文本用于改进其产品。没有其他搜索方式时，智能体也会用此密钥进行网络搜索。</string>
     <string name="settings_minimax_provider_label">提供方</string>
     <string name="settings_minimax_provider_official">官方</string>
     <string name="settings_minimax_provider_fal">fal.ai</string>

@@ -233,7 +233,7 @@
     <string name="settings_openrouter_model_selected">Model: %1$s</string>
     <string name="settings_openrouter_model_pick">Wybierz model</string>
     <string name="settings_exa_section_header">Exa</string>
-    <string name="settings_exa_search_hint">Do wyszukiwania w internecie przez asystenta głosowego. Bez klucza wyszukiwanie idzie przez OpenRouter lub z.ai, w przeciwnym razie przez bezpłatne wyszukiwanie Exa z małym limitem. Klucz: dashboard.exa.ai</string>
+    <string name="settings_exa_search_hint">Do wyszukiwania w internecie przez asystenta głosowego. Bez klucza wyszukiwanie idzie przez OpenRouter lub z.ai, w przeciwnym razie przez Google z kluczem Google AI Studio (tym samym co dla głosu Gemini) lub przez bezpłatne wyszukiwanie Exa z małym limitem. Klucz: dashboard.exa.ai</string>
 
     <!-- Settings: Model picker dialog -->
     <string name="settings_model_picker_title">Wybór modelu</string>
@@ -1462,7 +1462,7 @@
     <!-- TTS: keys for online voices (Wave N) -->
     <string name="settings_tts_keys_header">Klucze do głosów online</string>
     <string name="settings_tts_keys_openrouter_hint">Klucz i model brane są z sekcji „Integracje” → „Połączenia AI”.</string>
-    <string name="settings_gemini_studio_key_hint">Darmowy klucz: aistudio.google.com/apikey. Darmowy poziom ma limit żądań, a Google może używać tekstów odpowiedzi do ulepszania swoich produktów.</string>
+    <string name="settings_gemini_studio_key_hint">Darmowy klucz: aistudio.google.com/apikey. Darmowy poziom ma limit żądań, a Google może używać tekstów odpowiedzi do ulepszania swoich produktów. Tym samym kluczem agent szuka w internecie, gdy nie ma innej wyszukiwarki.</string>
     <string name="settings_minimax_provider_label">Dostawca</string>
     <string name="settings_minimax_provider_official">Oficjalny</string>
     <string name="settings_minimax_provider_fal">fal.ai</string>

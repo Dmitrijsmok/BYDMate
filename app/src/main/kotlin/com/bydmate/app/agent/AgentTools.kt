@@ -188,6 +188,15 @@ class AgentTools @Inject constructor(
         helperClient = client
     }
 
+    // Same method-injection reason as splitPrefs above. Null until Hilt injects it; web_search
+    // then skips Google.
+    private var geminiSearchClient: GeminiSearchClient? = null
+
+    @Inject
+    internal fun injectGeminiSearch(client: GeminiSearchClient) {
+        geminiSearchClient = client
+    }
+
     // Same method-injection reason as splitPrefs above. Null until Hilt injects it; where_am_i
     // then answers with an error instead of guessing.
     private var settlementSearchClient: SettlementSearchClient? = null
@@ -754,9 +763,9 @@ class AgentTools @Inject constructor(
 
     // --- web_search ---
 
-    // Exa failure falls through to the primary connection's native search, then to Exa's free
-    // search without a key (a custom connection has no search of its own); only when the
-    // whole chain fails does it collapse to the fixed Russian string: raw Throwable
+    // Exa failure falls through to the primary connection's native search (a custom connection has
+    // none), then to Google Search with the Gemini key of the online voice, then to Exa's free
+    // search without a key; only when the whole chain fails does it collapse to the fixed Russian string: raw Throwable
     // messages from search engines are English and must never reach the LLM.
     private suspend fun webSearch(args: JSONObject): String {
         val query = args.optString("query").trim()
@@ -765,14 +774,30 @@ class AgentTools @Inject constructor(
             settingsRepository.getString(SettingsRepository.KEY_EXA_API_KEY, "")
         }.getOrDefault("")
         if (exaKey.isNotBlank()) {
-            exaSearchClient.search(exaKey, query).onSuccess { return it }
+            traced("exa", exaSearchClient.search(exaKey, query)).onSuccess { return it }
             // Exa failed: fall through to the primary connection's native search.
         }
         nativeSearch(query).takeIf { it != SEARCH_ERROR }?.let { return it }
-        return exaSearchClient.searchWithoutKey(query).getOrElse {
-            Log.w(TAG, "web search without a key failed: ${it.message}")
+        val geminiKey = runCatchingCancellable {
+            settingsRepository.getString(SettingsRepository.KEY_GEMINI_TTS_KEY, "").trim()
+        }.getOrDefault("")
+        val gemini = geminiSearchClient
+        if (gemini != null && geminiKey.isNotEmpty()) {
+            traced("gemini", gemini.search(geminiKey, query)).onSuccess { return it }
+        }
+        return traced("exa-free", exaSearchClient.searchWithoutKey(query)).getOrElse {
             if (it is ExaFreeLimitException) SEARCH_LIMIT_ERROR else SEARCH_ERROR
         }
+    }
+
+    /** Leaves in the log which engine answered, or why it did not: the driver only hears "no search". */
+    private fun traced(engine: String, result: Result<String>): Result<String> {
+        Trace.event(TraceArea.NET, "web-search", "engine" to engine, "ok" to result.isSuccess,
+            // Only the clients' own messages and network errors: a parse error may quote the answer.
+            "error" to result.exceptionOrNull()?.let { e ->
+                e.message.takeIf { e is java.io.IOException } ?: e.javaClass.simpleName
+            })
+        return result
     }
 
     /** Native search of the PRIMARY connection; custom connections have none. */
@@ -789,8 +814,7 @@ class AgentTools @Inject constructor(
     /** One-shot completion with the openrouter:web_search server tool doing the search server-side. */
     private suspend fun openRouterWebSearch(conn: LlmConnection, query: String): String {
         val messages = JSONArray()
-            .put(JSONObject().put("role", "system").put("content",
-                "Найди в интернете актуальную информацию по запросу пользователя и изложи факты кратко, по-русски, с датами и источниками."))
+            .put(JSONObject().put("role", "system").put("content", GeminiSearchClient.INSTRUCTION))
             .put(JSONObject().put("role", "user").put("content", query))
         val tools = JSONArray().put(JSONObject().put("type", "openrouter:web_search"))
         val message = openRouterClient.chatRaw(conn.baseUrl, conn.apiKey, conn.model, messages, tools)

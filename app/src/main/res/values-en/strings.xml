@@ -223,7 +223,7 @@
     <string name="settings_openrouter_model_selected">Model: %1$s</string>
     <string name="settings_openrouter_model_pick">Choose model</string>
     <string name="settings_exa_section_header">Exa</string>
-    <string name="settings_exa_search_hint">For internet search by the voice agent. Without a key, search goes through OpenRouter or z.ai, otherwise through the free Exa search with a small limit. Key: dashboard.exa.ai</string>
+    <string name="settings_exa_search_hint">For internet search by the voice agent. Without a key, search goes through OpenRouter or z.ai, otherwise through Google with the Google AI Studio key (the one for the Gemini voice) or the free Exa search with a small limit. Key: dashboard.exa.ai</string>
     <string name="settings_model_picker_title">Choose model</string>
     <string name="settings_model_picker_search_label">Search</string>
     <string name="settings_model_picker_loading">Loading models...</string>
@@ -1317,7 +1317,7 @@
     <!-- TTS: keys for online voices (Wave N) -->
     <string name="settings_tts_keys_header">Keys for online voices</string>
     <string name="settings_tts_keys_openrouter_hint">The key and model are taken from Integrations → AI connections.</string>
-    <string name="settings_gemini_studio_key_hint">Free key: aistudio.google.com/apikey. The free tier limits the number of requests, and Google may use the reply texts to improve its products.</string>
+    <string name="settings_gemini_studio_key_hint">Free key: aistudio.google.com/apikey. The free tier limits the number of requests, and Google may use the reply texts to improve its products. The agent also searches the internet with this key when it has no other search.</string>
     <string name="settings_minimax_provider_label">Provider</string>
     <string name="settings_minimax_provider_official">Official</string>
     <string name="settings_minimax_provider_fal">fal.ai</string>

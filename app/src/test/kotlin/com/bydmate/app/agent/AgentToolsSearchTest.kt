@@ -168,6 +168,25 @@ class AgentToolsSearchTest {
         assertEquals("t", out.getString("results"))
     }
 
+    @Test fun execute_web_search_gemini_key_is_used_before_the_free_search() = runTest {
+        coEvery { settingsRepository.getString(SettingsRepository.KEY_EXA_API_KEY, "") } returns ""
+        coEvery { settingsRepository.getString(SettingsRepository.KEY_GEMINI_TTS_KEY, "") } returns " gk "
+        coEvery { llmConnections.primary() } returns
+            LlmConnection(LlmConnectionResolver.ID_CUSTOM, "Своё", "https://example.com/v1", "ck", "custom-model")
+        val gemini = mockk<GeminiSearchClient>()
+        coEvery { gemini.search("gk", "x") } returns Result.success("""{"results":"g"}""")
+        val tools = tools().also { it.injectGeminiSearch(gemini) }
+        assertEquals("g", JSONObject(tools.execute(AgentToolCall("1", "web_search", """{"query":"x"}""")))
+            .getString("results"))
+        coVerify(exactly = 0) { exa.searchWithoutKey(any()) }
+
+        // Google refused: the free search answers.
+        coEvery { gemini.search("gk", "x") } returns Result.failure(RuntimeException("Gemini HTTP 429"))
+        coEvery { exa.searchWithoutKey("x") } returns Result.success("""{"results":"e"}""")
+        assertEquals("e", JSONObject(tools.execute(AgentToolCall("2", "web_search", """{"query":"x"}""")))
+            .getString("results"))
+    }
+
     @Test fun execute_web_search_free_limit_tells_about_the_key() = runTest {
         coEvery { settingsRepository.getString(SettingsRepository.KEY_EXA_API_KEY, "") } returns ""
         coEvery { llmConnections.primary() } returns null

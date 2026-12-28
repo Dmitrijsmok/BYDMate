@@ -514,8 +514,8 @@ BYD 原车语音助手已经原生支持英语和中文，再做一个英语助�
 | OpenRouter | 只需要任意一个 LLM 密钥；追求速度推荐用 OpenRouter | 智能体的大脑。快速模型（比如 Gemini Flash）几乎瞬间响应，价格是每次请求几分钱的零头 |
 | z.ai | 免费替代方案 | 智能体的大脑，模型 glm-4.7-flash，免费，但响应明显更慢 |
 | 自建服务器 | 替代方案 | 任意 OpenAI 兼容接口：URL、密钥、模型 |
-| Exa | 否 | 增强版网络搜索。不填的话，「帮我搜一下」会走 OpenRouter 或 z.ai 自带的搜索；使用自建服务器时走 Exa 的免密钥免费搜索（额度较小） |
-| Google AI Studio | 否 | 免费的 Gemini 在线语音。密钥：aistudio.google.com/apikey。不影响智能体本身的运行 |
+| Exa | 否 | 增强版网络搜索。不填的话，「帮我搜一下」会走 OpenRouter 或 z.ai 自带的搜索；使用自建服务器时用 Google AI Studio 密钥走 Google 搜索，或走 Exa 的免密钥免费搜索（额度较小） |
+| Google AI Studio | 否 | 免费的 Gemini 在线语音。密钥：aistudio.google.com/apikey。没有其他搜索方式时，智能体也用它进行 Google 搜索；免费密钥并非所有账号都可用 |
 | MiniMax | 否 | 仅用于 MiniMax 在线语音，不影响智能体本身的运行 |
 
 所有密钥都在应用里填写，只保存在本地，代码和代码仓库里不含任何密钥。
@@ -1095,7 +1095,7 @@ autoservice (命令写入)         ←  AutomationEngine   ←  Rules (Room DB)
 | 功能 | 发往哪里 | 发送了什么 | 什么时候生效 |
 |---|---|---|---|
 | 语音智能体（LLM） | OpenRouter / z.ai / 自建服务器 | 命令文本、车辆状态（SOC、空调等），导航请求时还包含 GPS 坐标 | 仅在配置好服务商后 |
-| 智能体网络搜索 | Exa / z.ai / OpenRouter | 搜索关键词文本 | 智能体调用了该工具时；没有密钥时查询发往 Exa 的免费搜索 |
+| 智能体网络搜索 | Exa / z.ai / OpenRouter / Google AI Studio | 搜索关键词文本 | 智能体调用了该工具时；没有密钥时查询发往 Exa 的免费搜索 |
 | 天气（智能体） | Open-Meteo | GPS 坐标或地点名称（地理编码） | 智能体调用了该工具时 |
 | 充电站（智能体） | Overpass（overpass-api.de、overpass.openstreetmap.fr）；白俄罗斯还有 beta.by 和 Malanka | 发往 Overpass 的是 GPS 坐标；从 beta.by 和 Malanka 下载的是公共充电站列表，坐标不会发到那里 | 智能体调用了该工具时 |
 | 「我在哪」（智能体） | Overpass；如果它没有响应，则用 Nominatim（nominatim.openstreetmap.org） | GPS 坐标 | 智能体调用了该工具时 |

@@ -123,7 +123,7 @@ internal suspend fun agentToolSchemas(
     ))
     // Always declared: with no Exa key the execute path below falls back to the primary
     // connection's native search (openrouter:web_search server tool or z.ai web_search), then to
-    // Exa's free search without a key.
+    // Google Search with the Gemini key, then to Exa's free search without a key.
     put(tool(
         "web_search",
         "Поиск в интернете по актуальным вопросам, которых нет в других инструментах.",
