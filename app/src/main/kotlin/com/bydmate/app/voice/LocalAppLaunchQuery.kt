@@ -41,13 +41,16 @@ internal object LocalAppLaunchQuery {
     /** The words after one of [verbs] (and an optional «приложение»), or null. */
     private fun nameAfter(text: String, verbs: Set<String>): String? {
         val words = VoiceDictionary.words(text)
-        if (words.firstOrNull() !in verbs) return null
+        val verb = words.firstOrNull() ?: return null
+        if (verb !in verbs && !(RussianTranslit.hasLatin(verb) && RussianTranslit.fold(verb) in verbs.map(RussianTranslit::fold))) {
+            return null
+        }
         val rest = words.drop(1).let { if (it.firstOrNull() == APP_WORD) it.drop(1) else it }
         return rest.takeIf { it.isNotEmpty() }?.joinToString(" ")
     }
 
-    private val OPEN_VERBS = setOf("открой", "открыть", "запусти", "запустить")
-    private val CLOSE_VERBS = setOf("закрой", "закрыть", "закройте", "выключи", "выключить")
+    private val OPEN_VERBS = setOf("открой", "открыть", "запусти", "запустить", "atver", "atvert", "palaid", "palaist")
+    private val CLOSE_VERBS = setOf("закрой", "закрыть", "закройте", "выключи", "выключить", "aizver", "aizvert", "izsledz")
     private const val APP_WORD = "приложение"
     private const val SENTRY_ACTION = "app.sentry.open"
 }

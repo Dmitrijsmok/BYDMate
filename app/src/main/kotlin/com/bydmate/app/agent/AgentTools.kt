@@ -85,6 +85,8 @@ import com.bydmate.app.split.DisabledSplitPreferences
 import com.bydmate.app.split.Pane
 import com.bydmate.app.split.SplitPair
 import com.bydmate.app.split.SplitPreferences
+import com.bydmate.app.split.AppSet
+import com.bydmate.app.split.AppSetLauncher
 import com.bydmate.app.split.AppSetStore
 import com.bydmate.app.platform.LegacyHeadUnit
 import com.bydmate.app.split.appSetsActive
@@ -140,10 +142,13 @@ class AgentTools @Inject constructor(
 
     // Android 10 head units: with «Пополам 1:1» the app sets are the split, not this one.
     private var appSetStore: AppSetStore? = null
+    private var appSetLauncher: AppSetLauncher? = null
+    internal var legacyHeadUnit: () -> Boolean = { LegacyHeadUnit.isAndroid10 }
 
     @Inject
-    internal fun injectAppSets(store: AppSetStore) {
+    internal fun injectAppSets(store: AppSetStore, launcher: AppSetLauncher) {
         appSetStore = store
+        appSetLauncher = launcher
     }
 
     // Same method-injection reason as splitPrefs above: keeps every existing test constructor
@@ -2015,10 +2020,9 @@ class AgentTools @Inject constructor(
     // --- split_screen ---
 
     private suspend fun splitScreen(args: JSONObject): String {
-        // Only one split works at a time (appSetsActive): the 1:1 sets are opened by the voice itself.
-        if (appSetsActive(LegacyHeadUnit.isAndroid10, appSetStore?.setsOn?.value == true)) {
-            return """{"error":"выбран способ «Пополам 1:1»: скажи «сплит» и название комплекта или приложения"}"""
-        }
+        // Only one split works at a time (appSetsActive).
+        val sets = appSetStore?.takeIf { appSetsActive(legacyHeadUnit(), it.setsOn.value) }
+        if (sets != null) return splitByAppSet(args, sets)
         if (!splitPrefs.isFeatureEnabled()) {
             return """{"error":"разделение экрана выключено в настройках"}"""
         }
@@ -2103,6 +2107,46 @@ class AgentTools @Inject constructor(
             }
             else -> JSONObject().put("error", "неизвестное действие split_screen: $action").toString()
         }
+    }
+
+    /** split_screen with «Пополам 1:1»: a saved set by its name or number, else the apps named. */
+    private suspend fun splitByAppSet(args: JSONObject, store: AppSetStore): String {
+        fun error(text: String) = JSONObject().put("error", text)
+        if (args.optString("action").trim() != "start") {
+            return error("со способом «Пополам 1:1» можно только открыть комплект (action=start)").toString()
+        }
+        val launcher = appSetLauncher ?: return error("разделение экрана недоступно").toString()
+        val apps = listOf("narrow_app", "wide_app").map { args.optString(it).trim() }.filter { it.isNotEmpty() }
+        val saved = savedSet(args.optString("set").trim(), apps, store)
+        val set = when {
+            saved != null -> saved
+            apps.isEmpty() ->
+                return error("такого комплекта нет").put("sets", JSONArray(store.sets.value.map { it.name })).toString()
+            else -> when (val built = setOfApps(apps, mirrored = args.optString("side").trim() == "right")) {
+                is Built.Error -> return error(built.message).toString()
+                is Built.Value -> built.value
+            }
+        }
+        return launcher.launch(set).failure?.let { error(it).toString() } ?: OK
+    }
+
+    private fun savedSet(request: String, apps: List<String>, store: AppSetStore): AppSet? = when {
+        request.isNotEmpty() || apps.isEmpty() -> store.find(request)
+        // The model may put a set's name where an app belongs.
+        else -> apps.singleOrNull()?.let { store.find(it, exact = true) }
+    }
+
+    /** The named [apps] as an unsaved set, the first one in the left half unless [mirrored]. */
+    private suspend fun setOfApps(apps: List<String>, mirrored: Boolean): Built<AppSet> {
+        val packages = apps.map { name ->
+            when (val app = resolveLauncherApp(name)) {
+                is Built.Error -> return app
+                is Built.Value -> app.value.second
+            }
+        }
+        if (packages.distinct().size < packages.size) return Built.Error("оба приложения одинаковые, выбери разные")
+        val halves = if (mirrored) packages.reversed() else packages
+        return Built.Value(AppSet("split-agent", apps.joinToString(", "), halves.first(), halves.getOrNull(1)))
     }
 
     /** Converts a side string ("left" / anything else → right) to [SplitSide]. */

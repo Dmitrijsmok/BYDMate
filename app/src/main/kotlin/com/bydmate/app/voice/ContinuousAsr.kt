@@ -5,7 +5,9 @@ import kotlinx.coroutines.flow.Flow
 /** Segment-level ASR for the continuous session. Emits one Utterance per
  *  VAD-detected phrase; SilenceTick lets the session loop track auto-stop. */
 sealed interface ContinuousAsrEvent {
-    data class Utterance(val text: String) : ContinuousAsrEvent
+    /** [by] is the recognizer: "google", "local", or "local:<why>" when Google was asked first and
+     *  gave nothing ([OnlineRecognizer.lastMiss]); null when the engine does not say. */
+    data class Utterance(val text: String, val by: String? = null) : ContinuousAsrEvent
     object SpeechStart : ContinuousAsrEvent
     data class SilenceTick(val silentMs: Long) : ContinuousAsrEvent
     /** A phrase is complete and is being decoded now: [Utterance] or [NoText] follows. */

@@ -25,4 +25,7 @@ interface OnlineRecognizer {
     /** The words of one phrase (16 kHz mono), or null when the local recognizer must decode it:
      *  switched off, no key, no network, refused, too slow, or no words found. */
     suspend fun recognize(samples: FloatArray): String?
+
+    /** Why the last [recognize] gave nothing ("timeout", "empty", …); null when it was not asked. */
+    val lastMiss: String? get() = null
 }

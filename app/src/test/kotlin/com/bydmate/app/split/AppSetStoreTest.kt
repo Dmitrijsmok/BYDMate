@@ -124,10 +124,75 @@ class AppSetStoreTest {
         override fun setNativeModeEnabled(enabled: Boolean) { native = enabled }
     }
 
-    @Test fun `the bare name never opens a set, it would clash with open-app commands`() {
+    @Test fun `the bare name never opens a set, after open it is only offered as a name`() {
         val s = store().apply { upsert(tiktokMusic.copy(name = "тикток")) }
         assertNull(s.resolve("тикток"))
+        assertNull(s.named("тикток", exact = false))
         assertNull(s.resolve("открой тикток"))
+        assertEquals("set1", s.named("открой тикток", exact = true)?.id)
+    }
+
+    private fun musicFirst() = store().apply {
+        upsert(tiktokMusic.copy(name = "Музыка и навигация"))
+        upsert(AppSet("set2", "кино", "com.google.android.youtube", null))
+    }
+
+    @Test fun `open plus the name finds the set, a slip of the recognizer included`() {
+        val s = musicFirst()
+        assertEquals("set1", s.named("Открой музыка и навигация", exact = true)?.id)
+        assertEquals("set1", s.named("включи музыка и навигация пожалуйста", exact = true)?.id)
+        assertNull(s.named("открой музыку и навигацию", exact = true))
+        assertEquals("set1", s.named("открой музыку и навигацию", exact = false)?.id)
+        assertEquals("set1", s.named("otkroj muzyka i navigacija", exact = true)?.id)
+        assertEquals("set1", s.named("atver muzyka i navigacija", exact = true)?.id)
+    }
+
+    @Test fun `open plus another word finds no set`() {
+        val s = musicFirst()
+        listOf("открой окно", "открой навигацию", "открой музыку", "открой вино").forEach {
+            assertNull(it, s.named(it, exact = false))
+        }
+    }
+
+    @Test fun `the split screen by number opens the set in that place`() {
+        val s = musicFirst()
+        listOf("открой разделение экрана 1", "открой разделение экрана один", "открой первый комплект").forEach {
+            assertEquals(it, "set1", s.resolve(it)?.id)
+        }
+        listOf("открой разделение экрана 2", "открой разделение экрана два", "открой разделение экрана номер два",
+            "открой второе разделение экрана", "открой комплект 2", "сплит два", "atver ekrāna sadalīšanu 2",
+            "atver otro komplektu").forEach {
+            assertEquals(it, "set2", s.resolve(it)?.id)
+        }
+        assertEquals("set1", s.resolve("atver ekrāna sadalīšanu")?.id)
+    }
+
+    @Test fun `a number no set has opens nothing and is named`() {
+        val s = musicFirst()
+        assertNull(s.resolve("открой разделение экрана 5"))
+        assertEquals(5, s.missingNumber("открой разделение экрана 5"))
+        assertNull(s.missingNumber("открой разделение экрана 2"))
+        assertNull(s.missingNumber("открой окно 5"))
+        assertNull(store().missingNumber("открой разделение экрана 5"))
+    }
+
+    @Test fun `a set named with the number wins over the place`() {
+        val s = store().apply {
+            upsert(tiktokMusic.copy(name = "2"))
+            upsert(AppSet("set2", "кино", "com.google.android.youtube", null))
+        }
+        assertEquals("set1", s.resolve("открой разделение экрана 2")?.id)
+    }
+
+    @Test fun `the agent finds a set by name, by number or takes the first`() {
+        val s = musicFirst()
+        assertEquals("set1", s.find("")?.id)
+        assertEquals("set1", s.find("музыка и навигация")?.id)
+        assertEquals("set2", s.find("2")?.id)
+        assertEquals("set2", s.find("разделение экрана 2")?.id)
+        assertEquals("set2", s.find("кина")?.id)
+        assertNull(s.find("кина", exact = true))
+        assertNull(s.find("погода"))
     }
 
     @Test fun `other utterances and an empty list open nothing`() {

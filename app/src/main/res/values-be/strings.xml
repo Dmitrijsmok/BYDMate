@@ -1385,6 +1385,7 @@
     <string name="settings_asr_gigaam_delete">Выдаліць мадэль</string>
     <string name="settings_asr_gigaam_download_failed">Не ўдалося спампаваць мадэль</string>
     <string name="settings_asr_gigaam_no_space">Недастаткова месца: патрэбна %1$d МБ, вольна %2$d МБ</string>
+    <string name="settings_tts_studio_latvian_hint">Каб гаварыць па-латышску, уключыце ніжэй: «Распазнаванне маўлення» → «Латышская і руская, праз Google».</string>
     <string name="settings_asr_source_label">Мова і спосаб</string>
     <string name="settings_asr_source_offline">Руская, афлайн</string>
     <string name="settings_asr_source_google">Латышская і руская, праз Google</string>
@@ -2420,7 +2421,7 @@
     <string name="settings_split_autostart_title">Адкрываць пры запуску</string>
     <string name="settings_split_autostart_desc">Пры кожным уключэнні машыны, на любой хуткасці; калі на экране камера, пасля яе закрыцця. Абраны механізм адкрывае захаваную пару, «Напалову 1:1» — першы камплект.</string>
     <string name="settings_section_app_sets_title">Камплекты 1:1</string>
-    <string name="settings_app_sets_howto">Голас:\n• «сплит» або «уключы падзел экрана» — першы камплект у спісе;\n• «сплит» і назва — патрэбны камплект. Назва любая, невялікія памылкі распазнавання даруюцца.\n• «сплит» і назва праграмы (або «дадай &lt;праграму&gt; ў сплит») — гэтая праграма злева, тое, што на экране, справа. Назва камплекта важнейшая.\nВіджэт: тап па левай частцы адкрывае першы камплект.\nНе абрана другая праграма: застанецца тое, што адкрыта цяпер.</string>
+    <string name="settings_app_sets_howto">Голас:\n• «открой» («atver») і назва — патрэбны камплект. Назва любая, невялікія памылкі распазнавання даруюцца.\n• «открой разделение экрана» — першы камплект у спісе, «открой разделение экрана 2» — другі.\n• «сплит» і назва праграмы (або «добавь &lt;праграма&gt; в сплит») — гэтая праграма злева, тое, што на экране, справа. Назва камплекта важнейшая.\nВіджэт: тап па левай частцы адкрывае першы камплект.\nНе абрана другая праграма: застанецца тое, што адкрыта цяпер.</string>
     <string name="settings_app_sets_add_title">Новы камплект</string>
     <string name="settings_app_sets_add">Дадаць</string>
     <string name="settings_app_sets_name_label">Назва (галасавая каманда)</string>

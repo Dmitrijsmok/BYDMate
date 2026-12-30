@@ -113,8 +113,11 @@ private fun VoiceJournalRow(entry: VoiceJournalEntry, timeFormat: SimpleDateForm
             Text(entry.transcript, fontSize = 14.sp)
             // Raw codes on purpose: the same strings the dump carries, so a screenshot and a
             // dump read alike.
-            val codes = listOfNotNull(entry.command, entry.refusal).joinToString(" · ")
+            val codes = listOfNotNull(entry.command, entry.refusal, entry.asrBy).joinToString(" · ")
             if (codes.isNotEmpty()) Text(codes, fontSize = 12.sp, color = JournalMutedGray)
+            entry.tools.forEach {
+                Text(it.line(), fontSize = 12.sp, color = if (it.ok) JournalMutedGray else JournalBrokenRed)
+            }
             entry.reason?.let { Text(it, fontSize = 12.sp, color = JournalBrokenRed) }
             val asr = entry.asrMs
             val dispatch = entry.dispatchMs

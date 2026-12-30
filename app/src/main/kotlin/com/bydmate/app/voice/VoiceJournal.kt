@@ -25,7 +25,7 @@ data class VoiceJournalEntry(
     val detail: String,            // resolved command id or agent answer summary (NO Chinese: use displayable text)
     val outcome: Outcome,          // OK / BLOCKED / NOT_UNDERSTOOD / ERROR
     val reason: String? = null,    // block/error reason (Russian)
-    // Agent turns only: which tools ran (in order, with their ok/error verdict) and the
+    // Agent turns only: which tools ran (in order, with arguments, verdict and error) and the
     // spoken answer. Structured rather than baked into [detail] so the diagnostic dump can
     // print them apart — a "the agent said done but nothing happened" report is judged by
     // exactly this pair.
@@ -35,6 +35,7 @@ data class VoiceJournalEntry(
     val refusal: String? = null,   // stable code, see VoiceRefusal
     val asrMs: Long? = null,       // decode latency of the utterance
     val dispatchMs: Long? = null,  // from the start of routing to this outcome
+    val asrBy: String? = null,     // the recognizer, see ContinuousAsrEvent.Utterance.by
 ) {
     enum class Route {
         NLU, AUTOMATION, AGENT, REFUSED;
@@ -153,7 +154,7 @@ class VoiceJournal(private val file: File? = null, executor: Executor? = null) {
         const val FILE_NAME = "voice_journal.json"
         private const val TAG = "VoiceJournal"
 
-        /** A larger file is not this journal's (50 bounded sessions, at most ~5.5K chars of text
+        /** A larger file is not this journal's (50 bounded sessions, a few thousand chars of text
          *  each, up to 3 UTF-8 bytes a char): skipped, not parsed. */
         const val MAX_FILE_BYTES = 1024L * 1024
         /** Longest transcript, command or reason kept per session. */
@@ -163,6 +164,8 @@ class VoiceJournal(private val file: File? = null, executor: Executor? = null) {
         /** Longest tool list kept per session, and longest name per tool. */
         const val MAX_TOOLS = 20
         const val MAX_TOOL_NAME_CHARS = 100
+        /** Longest arguments and longest error text kept per tool. */
+        const val MAX_TOOL_TEXT_CHARS = 250
 
         internal fun bounded(e: VoiceJournalEntry): VoiceJournalEntry = e.copy(
             transcript = e.transcript.take(MAX_FIELD_CHARS),
@@ -170,7 +173,10 @@ class VoiceJournal(private val file: File? = null, executor: Executor? = null) {
             reason = e.reason?.take(MAX_FIELD_CHARS),
             detail = e.detail.take(MAX_TEXT_CHARS),
             answer = e.answer?.take(MAX_TEXT_CHARS),
-            tools = e.tools.take(MAX_TOOLS).map { it.copy(name = it.name.take(MAX_TOOL_NAME_CHARS)) },
+            tools = e.tools.take(MAX_TOOLS).map {
+                it.copy(name = it.name.take(MAX_TOOL_NAME_CHARS), args = it.args?.take(MAX_TOOL_TEXT_CHARS),
+                    error = it.error?.take(MAX_TOOL_TEXT_CHARS))
+            },
             refusal = e.refusal?.take(MAX_FIELD_CHARS),
         )
 
@@ -181,12 +187,15 @@ class VoiceJournal(private val file: File? = null, executor: Executor? = null) {
             put("detail", e.detail)
             put("outcome", e.outcome.name)
             put("reason", e.reason ?: JSONObject.NULL)
-            put("tools", JSONArray(e.tools.map { JSONObject().put("name", it.name).put("ok", it.ok) }))
+            put("tools", JSONArray(e.tools.map {
+                JSONObject().put("name", it.name).put("ok", it.ok).putOpt("args", it.args).putOpt("error", it.error)
+            }))
             put("answer", e.answer ?: JSONObject.NULL)
             put("cmd", e.command ?: JSONObject.NULL)
             put("refusal", e.refusal ?: JSONObject.NULL)
             put("asr", e.asrMs ?: JSONObject.NULL)
             put("dispatch", e.dispatchMs ?: JSONObject.NULL)
+            put("by", e.asrBy ?: JSONObject.NULL)
         }
 
         /** Null for an entry this build cannot read (e.g. a route a newer build wrote). */
@@ -203,13 +212,14 @@ class VoiceJournal(private val file: File? = null, executor: Executor? = null) {
                 reason = o.stringOrNull("reason"),
                 tools = if (tools == null) emptyList() else (0 until tools.length()).map {
                     val t = tools.getJSONObject(it)
-                    AgentToolOutcome(t.optString("name"), t.optBoolean("ok"))
+                    AgentToolOutcome(t.optString("name"), t.optBoolean("ok"), t.stringOrNull("args"), t.stringOrNull("error"))
                 },
                 answer = o.stringOrNull("answer"),
                 command = o.stringOrNull("cmd"),
                 refusal = o.stringOrNull("refusal"),
                 asrMs = if (o.isNull("asr")) null else o.optLong("asr"),
                 dispatchMs = if (o.isNull("dispatch")) null else o.optLong("dispatch"),
+                asrBy = o.stringOrNull("by"),
             )
         }
 

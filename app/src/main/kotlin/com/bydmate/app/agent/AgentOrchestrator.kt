@@ -9,6 +9,7 @@ import com.bydmate.app.voice.AgentIdentity
 import com.bydmate.app.voice.AgentPersona
 import com.bydmate.app.voice.AgentPersonaPrompt
 import com.bydmate.app.voice.AsrSource
+import com.bydmate.app.voice.NluParser
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -293,13 +294,20 @@ class AgentOrchestrator @Inject constructor(
         val outcomes = mutableListOf<AgentToolOutcome>()
         val callCounts = mutableMapOf<String, Int>()
         var loopStrikes = 0
+        val failures = ToolFailures()
+        val startedAt = nowMs()
         // True once a sentence — the model's own streamed text via onSentence, or the filler
         // below via onFiller — has been handed out this turn; gates the filler so it never
         // doubles up on live speech and never fires twice. Lives outside the round loop: it
         // spans the whole turn.
         var spoken = false
         val speak: ((String) -> Unit)? = onSentence?.let { cb -> { s: String -> spoken = true; cb(s) } }
-        repeat(MAX_ITERATIONS) {
+        repeat(MAX_ITERATIONS) { round ->
+            // Only the driver waits for the answer; an automation's turn may take its time.
+            if (allowAutomationTools && nowMs() - startedAt > MAX_TURN_MS) {
+                onTerminal()
+                return failed(failures, outcomes, "Слишком долго нет ответа, повтори команду")
+            }
             // Fresh chunker per LLM turn: a tool round's unterminated tail is discarded when
             // the chunker falls out of scope at the end of this iteration (only completed
             // sentences were forwarded); the final turn flushes its tail below.
@@ -314,12 +322,18 @@ class AgentOrchestrator @Inject constructor(
                 .getOrElse {
                     val message = (it as? LlmError)?.userMessage ?: "Нет связи с сервером, скажи простую команду"
                     tracer.replyFailed(message)
-                    return AgentResult.Error(message)
+                    return AgentResult.Error(message, outcomes.toList())
                 }
             tracer.reply(reply)
             if (reply.toolCalls.isEmpty()) {
-                val answer = finalAnswer(reply)
-                if (answer.isEmpty()) return AgentResult.Error("Пустой ответ модели")
+                val answer = finalAnswer(reply).ifEmpty {
+                    // The tools ran and the model added nothing: how they ended is the answer.
+                    if (outcomes.isEmpty() || failures.last != null) {
+                        onTerminal()
+                        return failed(failures, outcomes, "Пустой ответ модели")
+                    }
+                    if (NluParser.isLatvian(lastUserText(messages))) "Gatavs" else "Готово"
+                }
                 if (speak != null) chunker?.flush()?.let(speak)
                 messages += AgentMessage.Assistant(answer)
                 onTerminal()
@@ -346,18 +360,12 @@ class AgentOrchestrator @Inject constructor(
                     // error instead of executing, and give up after MAX_LOOP_STRIKES rounds.
                     loopStrikes++
                     tracer.tool(call, "loop-guard", 0L, "")
-                    outcomes += AgentToolOutcome(call.name, false)
+                    outcomes += AgentToolOutcome(call.name, false, AgentTrace.clip(call.arguments), "повтор")
                     messages += AgentMessage.Tool(call.id, LOOP_ERROR)
                     if (loopStrikes >= MAX_LOOP_STRIKES) {
-                        // The Assistant message just appended above carries every tool_call in
-                        // this round; close out any calls after this one too, or the next ask()
-                        // would replay an Assistant tool_call with no paired Tool message and
-                        // the backend would reject it.
-                        for (rest in reply.toolCalls.subList(i + 1, reply.toolCalls.size)) {
-                            messages += AgentMessage.Tool(rest.id, LOOP_ERROR)
-                        }
+                        closeRound(messages, reply.toolCalls.drop(i + 1))
                         onTerminal()
-                        return AgentResult.Error("Модель зациклилась, попробуй переформулировать")
+                        return failed(failures, outcomes, "Модель зациклилась, попробуй переформулировать")
                     }
                     continue
                 }
@@ -371,15 +379,53 @@ class AgentOrchestrator @Inject constructor(
                 }
                 // ok = the tool JSON has no "error" key; unparseable output counts as ok
                 // (free-form success payloads like web_search results are not errors).
-                val ok = runCatching { !JSONObject(res).has("error") }.getOrDefault(true)
+                val error = runCatching { JSONObject(res).takeIf { it.has("error") }?.optString("error") }.getOrNull()
+                val ok = error == null
                 tracer.tool(call, if (ok) "ok" else "error", nowMs() - toolStart, res)
-                outcomes += AgentToolOutcome(call.name, ok)
+                outcomes += AgentToolOutcome(call.name, ok, AgentTrace.clip(call.arguments), error?.let { AgentTrace.clip(it) })
                 messages += AgentMessage.Tool(call.id, res)
+                if (failures.repeated(call.name, error, round) && call.name !in RETRYABLE_TOOLS) {
+                    closeRound(messages, reply.toolCalls.drop(i + 1))
+                    onTerminal()
+                    return failed(failures, outcomes, "")
+                }
             }
         }
         onTerminal()
-        return AgentResult.Error("Слишком длинная цепочка инструментов")
+        return failed(failures, outcomes, "Слишком длинная цепочка инструментов")
     }
+
+    /** The tool errors of one turn. */
+    private class ToolFailures {
+        /** Error text of the last tool call, null when it succeeded. */
+        var last: String? = null
+            private set
+        private val firstRounds = mutableMapOf<String, Int>()
+
+        /** Notes how a call to [tool] ended in model round [round]. True when it failed as it did
+         *  in an earlier round, with nothing done in between: one more try would only keep the
+         *  driver waiting. Several commands of one round may fail alike, all of them still run. */
+        fun repeated(tool: String, error: String?, round: Int): Boolean {
+            last = error
+            if (error == null) firstRounds.clear()
+            return error != null && firstRounds.getOrPut("$tool|$error") { round } < round
+        }
+    }
+
+    /** A turn that ended without an answer: the reason the last tool gave, else [otherwise]. */
+    private fun failed(failures: ToolFailures, outcomes: List<AgentToolOutcome>, otherwise: String): AgentResult.Error {
+        val reason = failures.last?.takeIf { it.isNotBlank() }?.let { "Не получилось: $it" }
+        return AgentResult.Error(reason ?: otherwise.ifEmpty { "Не получилось" }, outcomes.toList())
+    }
+
+    /** Answers the calls an aborted round never ran: the next ask() would else replay an Assistant
+     *  tool_call with no paired Tool message, which the backend rejects. */
+    private fun closeRound(messages: MutableList<AgentMessage>, calls: List<AgentToolCall>) {
+        calls.forEach { messages += AgentMessage.Tool(it.id, LOOP_ERROR) }
+    }
+
+    private fun lastUserText(messages: List<AgentMessage>): String =
+        messages.filterIsInstance<AgentMessage.User>().lastOrNull()?.content.orEmpty()
 
     /** Shared by [ask] and [noteAction] (both run under [mutex]) so they can't drift: a history
      *  older than [SESSION_TTL_MS] is stale and must be dropped before either appends to it —
@@ -426,12 +472,18 @@ class AgentOrchestrator @Inject constructor(
         private const val MAX_IDENTICAL_CALLS = 2
         private const val MAX_LOOP_STRIKES = 2
 
+        /** No new model round in the driver's turn once it has taken this long. */
+        private const val MAX_TURN_MS = 45_000L
+
         /** Tool calls slow enough (network round-trip) that a filler phrase ahead of the result
          *  is worth speaking; fast, local calls (vehicle_control etc.) never get one. */
         private val SLOW_TOOLS = setOf(
             "web_search", "get_weather", "find_chargers", "query_trips", "query_charges",
             "range_to_destination", "navigate_to", "where_am_i",
         )
+
+        /** A second try of these can succeed: the network answers, or the model corrects its draft. */
+        private val RETRYABLE_TOOLS = SLOW_TOOLS + "create_automation"
 
         /** Provider stop reason meaning the answer hit max_tokens, plus the mark that makes
          *  such a cut visible in the pill and in the journal. */
@@ -443,7 +495,10 @@ class AgentOrchestrator @Inject constructor(
         internal const val LATVIAN_RULE = "\nЯЗЫК: водитель говорит по-русски или по-латышски. Это правило важнее " +
             "«отвечай по-русски»: отвечай на языке его последней реплики. На латышскую реплику весь ответ, включая " +
             "подтверждения («Gatavs»), уточнения и пересказ ответов инструментов, пиши грамотно по-латышски. " +
-            "Команды по-латышски выполняй теми же инструментами, что и русские."
+            "Команды по-латышски выполняй теми же инструментами, что и русские. Слова: saules sargs, saulessargs, " +
+            "aizkars, žalūzija = шторка люка (sunshade_*), люк при этом не трогай; lūka, jumta lūka = люк (sunroof_*); " +
+            "logs = окно; bagāžnieks = багажник; sēdekļa apsilde = подогрев сиденья. Русская речь может прийти " +
+            "латиницей («zakryt štorku» = «закрыть шторку»): это русский, отвечай по-русски."
         internal val SYSTEM_PROMPT = """
             Ты голосовой ассистент и собеседник водителя автомобиля BYD в приложении BYDMate.
             Ответ читается вслух: отвечай по-русски, без списков, ссылок и markdown. На команды

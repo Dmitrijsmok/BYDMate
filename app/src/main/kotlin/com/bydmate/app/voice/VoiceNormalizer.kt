@@ -1,7 +1,7 @@
 package com.bydmate.app.voice
 
 /**
- * Pure Russian pre-pass shared by the utterance and the command dictionary. GigaAM emits
+ * Pure pre-pass shared by the utterance and the command dictionaries (Russian and Latvian). GigaAM emits
  * lowercase text without punctuation and spells numbers as words; this turns it into tokens
  * and writes every number as digits, so a template reads "на 50" however the number was said.
  */
@@ -15,6 +15,11 @@ object VoiceNormalizer {
         "четыре" to 4, "пять" to 5, "шесть" to 6, "семь" to 7, "восемь" to 8, "девять" to 9,
         "одного" to 1, "двух" to 2, "трех" to 3, "четырех" to 4, "пяти" to 5, "шести" to 6,
         "семи" to 7, "восьми" to 8, "девяти" to 9,
+        "nulle" to 0, "viens" to 1, "vienu" to 1, "divi" to 2, "divus" to 2, "diviem" to 2,
+        "tris" to 3, "trim" to 3, "cetri" to 4, "cetrus" to 4, "cetriem" to 4,
+        "pieci" to 5, "piecus" to 5, "pieciem" to 5, "sesi" to 6, "sesus" to 6, "sesiem" to 6,
+        "septini" to 7, "septinus" to 7, "septiniem" to 7, "astoni" to 8, "astonus" to 8, "astoniem" to 8,
+        "devini" to 9, "devinus" to 9, "deviniem" to 9,
     )
     private val TEENS: Map<String, Int> = mapOf(
         "десять" to 10, "одиннадцать" to 11, "двенадцать" to 12, "тринадцать" to 13,
@@ -22,6 +27,8 @@ object VoiceNormalizer {
         "восемнадцать" to 18, "девятнадцать" to 19, "десяти" to 10, "одиннадцати" to 11,
         "двенадцати" to 12, "тринадцати" to 13, "четырнадцати" to 14, "пятнадцати" to 15,
         "шестнадцати" to 16, "семнадцати" to 17, "восемнадцати" to 18, "девятнадцати" to 19,
+        "desmit" to 10, "vienpadsmit" to 11, "divpadsmit" to 12, "trispadsmit" to 13, "cetrpadsmit" to 14,
+        "piecpadsmit" to 15, "sespadsmit" to 16, "septinpadsmit" to 17, "astonpadsmit" to 18, "devinpadsmit" to 19,
     )
     private val TENS: Map<String, Int> = mapOf(
         "двадцать" to 20, "тридцать" to 30, "сорок" to 40, "пятьдесят" to 50,
@@ -29,13 +36,25 @@ object VoiceNormalizer {
         "двадцати" to 20, "тридцати" to 30, "сорока" to 40, "пятидесяти" to 50,
         "шестидесяти" to 60, "семидесяти" to 70, "восьмидесяти" to 80, "девяноста" to 90,
         "сто" to 100, "ста" to 100,
+        "divdesmit" to 20, "trisdesmit" to 30, "cetrdesmit" to 40, "piecdesmit" to 50, "sesdesmit" to 60,
+        "septindesmit" to 70, "astondesmit" to 80, "devindesmit" to 90, "simts" to 100, "simtu" to 100, "simt" to 100,
     )
+
+    /** Every word [digits] turns into a number. */
+    internal val NUMBER_WORDS: Set<String> = UNITS.keys + TEENS.keys + TENS.keys
+
+    private const val LATVIAN = "āčēģīķļņšūž"
+    private const val LATVIAN_PLAIN = "acegiklnsuz"
+
+    /** Latvian letters without their marks: the recognizer and the driver's keyboard drop them. */
+    fun plainLatin(text: String): String =
+        text.map { c -> LATVIAN.indexOf(c).let { if (it < 0) c else LATVIAN_PLAIN[it] } }.joinToString("")
 
     private val HALF_NOUNS = listOf("окн", "окош", "стекл", "форточ", "люк")
 
-    /** Lowercase, ё -> е, "%" -> "процентов", hyphens and punctuation split tokens,
-     *  "полокна" -> "пол окна". */
-    fun tokens(text: String): List<String> = text.lowercase()
+    /** Lowercase, ё -> е, Latvian marks off ([plainLatin]), "%" -> "процентов", hyphens and
+     *  punctuation split tokens, "полокна" -> "пол окна". */
+    fun tokens(text: String): List<String> = plainLatin(text.lowercase())
         .replace('ё', 'е')
         .replace("%", " процентов ")
         .replace(Regex("[^\\p{L}\\p{Nd} ]"), " ")

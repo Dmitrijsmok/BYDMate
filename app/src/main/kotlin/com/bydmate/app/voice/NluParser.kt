@@ -24,8 +24,9 @@ sealed interface ParseResult {
 }
 
 /**
- * Offline Russian voice commands. A phrase runs only when it equals, word for word after
- * normalization, a phrase of the built-in dictionary ([VoiceDictionary]). "A и B" / "A а также B"
+ * Offline Russian and Latvian voice commands. A phrase runs only when it equals, word for word
+ * after normalization, a phrase of a built-in dictionary ([VoiceDictionary]); Russian written in
+ * Latin letters is read back as Russian first ([RussianTranslit]). "A и B" / "A а также B" / "A un B"
  * runs when every part is a dictionary command of its own; anything else is
  * [ParseResult.Unrecognized] and goes to the agent. Deterministic and pure.
  */
@@ -36,14 +37,22 @@ object NluParser {
     // A corrupt resource must never surface as internal_error: a failed load is logged once
     // here (by "by lazy") and every phrase after it goes to the agent instead, same as one the
     // dictionary itself does not recognize.
-    private val dictionary: VoiceDictionary? by lazy {
+    private val dictionary: VoiceDictionary? by lazy { load(VoiceDictionary.RESOURCE) }
+    private val latvian: VoiceDictionary? by lazy { load(VoiceDictionary.LATVIAN_RESOURCE) }
+
+    private val russianWords: RussianTranslit.Vocabulary by lazy {
+        RussianTranslit.Vocabulary(dictionary?.vocabulary.orEmpty() + VoiceDictionary.FILLERS +
+            VoiceNormalizer.NUMBER_WORDS.filter(RussianTranslit::hasCyrillic) + listOf("и", "а", "также"))
+    }
+
+    private fun load(resource: String): VoiceDictionary? {
         val start = System.currentTimeMillis()
-        runCatching { VoiceDictionary.load() }
+        return runCatching { VoiceDictionary.load(resource) }
             .onSuccess {
                 val ms = System.currentTimeMillis() - start
-                Log.i(TAG, "dictionary loaded: templates=${it.templateCount} keys=${it.keyCount} in $ms ms")
+                Log.i(TAG, "dictionary loaded: $resource templates=${it.templateCount} keys=${it.keyCount} in $ms ms")
             }
-            .onFailure { Log.e(TAG, "dictionary failed to load", it) }
+            .onFailure { Log.e(TAG, "dictionary failed to load: $resource", it) }
             .getOrNull()
     }
 
@@ -58,9 +67,32 @@ object NluParser {
         val result = parse("закрой люк", dict)
         val summary = (result as? ParseResult.Command)?.commands?.joinToString(",") ?: result::class.simpleName
         Log.i(TAG, "self-test: закрой люк -> $summary")
+        latvian
     }
 
-    fun parse(text: String): ParseResult = parse(text, dictionary)
+    fun parse(text: String): ParseResult {
+        if (!RussianTranslit.hasLatin(text)) return parse(text, dictionary)
+        val local = latvian?.let { find(VoiceDictionary.words(text), it) }
+        return local ?: fromLatin(text) ?: parse(text, dictionary)
+    }
+
+    /** The driver spoke Latvian: the first word is one of the Latvian dictionary's. */
+    fun isLatvian(text: String): Boolean {
+        val first = VoiceDictionary.words(text).firstOrNull() ?: return false
+        return RussianTranslit.hasLatin(first) && latvian?.vocabulary?.contains(first) == true
+    }
+
+    /** Russian the recognizer wrote in Latin letters, when all its readings run the same thing. */
+    private fun fromLatin(text: String): ParseResult? {
+        val dict = dictionary ?: return null
+        return russianWords.readings(VoiceNormalizer.tokens(text))
+            .mapNotNull { find(VoiceDictionary.words(it.joinToString(" ")), dict) }
+            .distinct()
+            .singleOrNull()
+    }
+
+    private fun find(words: List<String>, dict: VoiceDictionary): ParseResult? =
+        if (words.isEmpty()) null else dict.match(words) ?: compound(words, dict)
 
     /** [dict] is the loaded dictionary or null, exposed here so a failed load can be exercised
      *  without pointing [NluParser] at a broken resource. */
@@ -73,12 +105,12 @@ object NluParser {
         }
         val words = VoiceDictionary.words(text)
         if (words.isEmpty()) return ParseResult.Unrecognized
-        val result = dict.match(words) ?: compound(words, dict) ?: ParseResult.Unrecognized
+        val result = find(words, dict) ?: ParseResult.Unrecognized
         if (result is ParseResult.Unrecognized) Log.i(TAG, "no match: words=${words.joinToString(" ").take(80)}")
         return result
     }
 
-    /** Every part between «и» / «а также» as its commands, or null when some part is not a
+    /** Every part between «и» / «а также» / "un" as its commands, or null when some part is not a
      *  command of its own (a step, the volume, a question and a verbless phrase never are). */
     private fun compound(words: List<String>, dictionary: VoiceDictionary): ParseResult? {
         val parts = split(words)
@@ -94,7 +126,7 @@ object NluParser {
         var i = 0
         while (i < words.size) {
             val also = words[i] == "а" && words.getOrNull(i + 1) == "также"
-            if (words[i] == "и" || also) parts.add(mutableListOf()) else parts.last().add(words[i])
+            if (words[i] == "и" || words[i] == "un" || also) parts.add(mutableListOf()) else parts.last().add(words[i])
             i += if (also) 2 else 1
         }
         return parts

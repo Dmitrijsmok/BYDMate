@@ -19,6 +19,7 @@ import com.bydmate.app.diagnostics.TraceArea
 import com.bydmate.app.platform.LegacyHeadUnit
 import com.bydmate.app.split.AppSet
 import com.bydmate.app.split.AppSetLauncher
+import com.bydmate.app.split.AppSetPhrase
 import com.bydmate.app.split.AppSetStore
 import com.bydmate.app.split.SplitPreferences
 import com.bydmate.app.split.SplitSessionManager
@@ -144,7 +145,13 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
      *  once no local resolver claimed it, why it went to the agent. Routing is sequential (one
      *  routingJob at a time), so a single slot is enough. [heardId] is its trace event, the
      *  cause of everything the turn does. */
-    private data class Turn(val startedAtMs: Long = 0L, val agentReason: String? = null, val heardId: Long = 0L)
+    private data class Turn(
+        val startedAtMs: Long = 0L,
+        val agentReason: String? = null,
+        val heardId: Long = 0L,
+        val latvian: Boolean = false,
+        val asrBy: String? = null,
+    )
     @Volatile private var turn = Turn()
 
     // Trace event of the running continuous session, and why it is being stopped.
@@ -362,7 +369,8 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
             // never get stamped at all, since speaking never reads true on any frame. Only
             // stamp when speak() actually enqueued playback -- see lastSpeakingSeenMs above.
             val identity = agentIdentity()
-            val phrase = identity.persona.spokenPhrase(spoken, gender = identity.gender)
+            val phrase = LATVIAN_OUTCOMES[spoken]?.takeIf { turn.latvian }
+                ?: identity.persona.spokenPhrase(spoken, gender = identity.gender)
             if (runCatching { ttsEngine.speak(phrase) }.getOrDefault(false)) {
                 noteOwnSpeech(phrase)
                 didSpeak = true
@@ -389,7 +397,9 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
      *  to a routed utterance and gets its dispatch latency stamped here. */
     private fun record(entry: VoiceJournalEntry, logMsg: String) {
         val startedAt = turn.startedAtMs
-        val e = if (entry.asrMs != null && startedAt > 0L) entry.copy(dispatchMs = entry.timestampMs - startedAt) else entry
+        val e = if (entry.asrMs != null && startedAt > 0L) {
+            entry.copy(dispatchMs = entry.timestampMs - startedAt, asrBy = turn.asrBy)
+        } else entry
         journal.add(e)
         Log.i(TAG, logLine(e))
         Log.i(TAG, logDetail(logMsg))
@@ -673,7 +683,7 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
                             val job = launch(start = CoroutineStart.LAZY) {
                                 runCatching { updateListeningOverlay(appStrings.get(R.string.voice_thinking)) }
                                 try {
-                                    routeUtterance(ev.text, decodeMs)
+                                    routeUtterance(ev.text, decodeMs, ev.by)
                                 } catch (t: Throwable) {
                                     // A single utterance's routing crashed. Only capture/ASR failures
                                     // (caught below) tear the session down -- this one just gets
@@ -789,10 +799,10 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
      *  agentFallback path the legacy final-transcript routing uses below (VoiceJournal writes,
      *  noteAction, announce — all unchanged). decodeMs is also logged for RTF measurement on
      *  the car, and threaded into the VoiceJournal detail for each utterance. */
-    private suspend fun routeUtterance(transcript: String, decodeMs: Long) {
+    private suspend fun routeUtterance(transcript: String, decodeMs: Long, asrBy: String?) {
         // Orb dialog: show "Ты: <phrase>" (clearing any prior answer) and cancel a pending clear so a
         // fresh turn keeps the block visible. The pill has already flipped to "Думаю" at the call site.
-        turn = Turn(startedAtMs = System.currentTimeMillis())
+        turn = Turn(startedAtMs = System.currentTimeMillis(), latvian = NluParser.isLatvian(transcript), asrBy = asrBy)
         showHeardHook(transcript)
         val command = AgentNameMatcher.stripLeadingName(transcript, agentIdentity().name)
         cancelScheduledClear()
@@ -820,9 +830,11 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
         // An unanswered clarifying question from the agent outranks every local resolver: the
         // phrase is the ANSWER ("водителя", "закрой все окна" to "что выполнять?") and must reach
         // ask() verbatim. A question the agent asked after acting is not a clarification, see
-        // AgentOrchestrator.expectsFollowUp.
+        // AgentOrchestrator.expectsFollowUp. A phrase that names an app set is no answer: the
+        // agent's question does not hold the split back for a minute.
         val followUp = runCatching { agentOrchestrator.expectsFollowUp() }.getOrDefault(false)
-        val res = if (followUp) Resolution.None(VoiceRefusal.AGENT_FOLLOWUP_WINDOW) else resolve(command)
+        val res = if (followUp) resolveAppSet(command) ?: Resolution.None(VoiceRefusal.AGENT_FOLLOWUP_WINDOW)
+            else resolve(command)
         if (!followUp && res is Resolution.None && routeLocally(command, decodeMs, res.reason)) return
         heard(decodeMs, res.route, (res as? Resolution.None)?.reason)
         _state.value = VoiceUiState.Thinking
@@ -934,8 +946,8 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
      *  agent follow-up window, checked by the caller, outranks all of them):
      *  1. an automation phrase equal to the whole utterance, word for word after normalization;
      *  1a. the split of the Android 10 head units ([appSetsActive]): with «Пополам 1:1» an app set
-     *      («сплит <название>», «сплит», «включи разделение экрана») or «сплит <приложение>»; with
-     *      the other mechanisms the bare split phrases open the saved pair;
+     *      («открой <название>», «открой разделение экрана 2», «сплит») or «сплит <приложение>»;
+     *      with the other mechanisms the bare split phrases open the saved pair;
      *  2. the user's own phrase for a built-in command, equal to the whole utterance;
      *  3. the built-in NluParser on the full utterance;
      *  4. the agent (Resolution.None, with the parser's reason).
@@ -949,13 +961,36 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
         if (appSetsActive(legacyHeadUnit(), appSets?.setsOn?.value == true)) {
             // A set's name wins over an app; an app the table knows is split with the screen.
             val adHoc = adHocSplitApp(text)
-            appSets?.resolve(text, oneSetTakesAny = adHoc == null)?.let { return Resolution.AppSetStart(it) }
+            resolveAppSet(text, oneSetTakesAny = adHoc == null)?.let { return it }
             adHoc?.let { return it }
         } else if (splitOn && legacyHeadUnit() && AppSetStore.isBareSplitPhrase(text)) {
             return Resolution.SplitStart
         }
         userPhrases.match(text)?.let { return Resolution.Cmd(listOf(it.command), "phrase:${it.id}") }
         return parse(text)
+    }
+
+    /**
+     * The app set [text] asks for, or null. «открой <название>» shares its words with everything
+     * else that opens: a car command or the driver's own phrase always wins, a name said exactly
+     * wins over an app, and a name heard with a slip opens its set only when nothing else answers.
+     */
+    private suspend fun resolveAppSet(text: String, oneSetTakesAny: Boolean = false): Resolution? {
+        val store = appSets ?: return null
+        if (!appSetsActive(legacyHeadUnit(), store.setsOn.value)) return null
+        store.resolve(text, oneSetTakesAny)?.let { return Resolution.AppSetStart(it) }
+        store.missingNumber(text)?.let { return Resolution.AppSetMissing(it, store.sets.value.size) }
+        val near = store.named(text, exact = false) ?: return null
+        val parsed = NluParser.parse(text)
+        if (parsed is ParseResult.Command || userPhrases.match(text) != null) return null
+        store.named(text, exact = true)?.let { return Resolution.AppSetStart(it) }
+        val taken = parsed != ParseResult.Unrecognized || LocalAppLaunchQuery.match(text) != null || namesInstalledApp(text)
+        return if (taken) null else Resolution.AppSetStart(near)
+    }
+
+    private suspend fun namesInstalledApp(text: String): Boolean {
+        val name = (AppSetPhrase.of(text) as? AppSetPhrase.AfterVerb)?.name ?: return false
+        return splitAppPackage(name.joinToString(" ")) != null
     }
 
     private fun parse(text: String): Resolution = when (val o = NluOutcome.of(NluParser.parse(text))) {
@@ -990,6 +1025,11 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
             is Resolution.Answer -> answer(res, transcript, decodeMs)
             is Resolution.Auto -> fireAutomation(res.match, transcript, decodeMs)
             is Resolution.AppSetStart -> dispatchAppSet(res.set, transcript, decodeMs)
+            is Resolution.AppSetMissing -> report(
+                "appset:${res.number}", "cmd=appset number=${res.number} saved=${res.saved}",
+                Failure("no set with this number", "Комплекта с номером ${res.number} нет, всего комплектов: ${res.saved}"),
+                transcript, decodeMs,
+            )
             Resolution.SplitStart -> dispatchSplitStart(transcript, decodeMs)
             is Resolution.SplitApp -> dispatchSplitApp(res, transcript, decodeMs)
             is Resolution.None -> agentFallback(transcript, decodeMs)
@@ -1212,10 +1252,10 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
 
     private fun appSetFailure(outcome: AppSetLauncher.Outcome): Failure? = when (outcome) {
         AppSetLauncher.Outcome.OK -> null
-        AppSetLauncher.Outcome.RIGHT_FAILED -> Failure("right app did not start", "Не открылось второе приложение комплекта")
-        AppSetLauncher.Outcome.LEFT_FAILED -> Failure("left app did not start", "Не открылось первое приложение комплекта")
-        AppSetLauncher.Outcome.NOT_SPLIT -> Failure("screen did not split", "Экран не разделился")
-        AppSetLauncher.Outcome.CAMERA -> Failure("camera on screen", "Камера на экране, разделение не открыто")
+        AppSetLauncher.Outcome.RIGHT_FAILED -> Failure("right app did not start", outcome.failure)
+        AppSetLauncher.Outcome.LEFT_FAILED -> Failure("left app did not start", outcome.failure)
+        AppSetLauncher.Outcome.NOT_SPLIT -> Failure("screen did not split", outcome.failure)
+        AppSetLauncher.Outcome.CAMERA -> Failure("camera on screen", outcome.failure)
     }
 
     /**
@@ -1462,7 +1502,7 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
                 // Tool outcomes make the turn auditable from the journal screen: the
                 // driver sees WHICH tools ran and whether each succeeded (no emoji — DiLink).
                 val toolsNote = if (result.tools.isEmpty()) "" else
-                    " [инструменты: " + result.tools.joinToString(", ") { "${it.name}:${if (it.ok) "ok" else "err"}" } + "]"
+                    " [инструменты: " + result.tools.joinToString(", ") { it.line() } + "]"
                 record(VoiceJournalEntry(transcript = transcript, route = VoiceJournalEntry.Route.AGENT,
                     detail = withDecodeMs(result.text + toolsNote, decodeMs), outcome = VoiceJournalEntry.Outcome.OK,
                     tools = result.tools, answer = result.text, refusal = why, asrMs = decodeMs),
@@ -1507,9 +1547,9 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
                 earcon.fail(); _state.value = VoiceUiState.Blocked(result.message)
                 record(VoiceJournalEntry(transcript = transcript, route = VoiceJournalEntry.Route.AGENT,
                     detail = withDecodeMs(result.message, decodeMs), outcome = VoiceJournalEntry.Outcome.ERROR,
-                    reason = result.message, refusal = why, asrMs = decodeMs),
+                    tools = result.tools, reason = result.message, refusal = why, asrMs = decodeMs),
                     "Agent error: ${result.message} transcript=\"$transcript\"")
-                announce("Голос", "Услышал: «$transcript». Отказ: ${result.message}", "Не получилось")
+                announce("Голос", "Услышал: «$transcript». Отказ: ${result.message}", result.message)
             }
         }
     }
@@ -1534,6 +1574,8 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
         data class Auto(val match: VoiceAutomationMatch) : Resolution
         /** The driver's app set, named by the whole utterance. */
         data class AppSetStart(val set: AppSet) : Resolution
+        /** A set asked for by a number that the list of [saved] sets does not reach. */
+        data class AppSetMissing(val number: Int, val saved: Int) : Resolution
         /** «Разделение экрана», main method of the Android 10 head units: its saved pair. */
         data object SplitStart : Resolution
         /** «сплит <приложение>»: [pkg] into the left half, the screen's app stays on the right. */
@@ -1544,7 +1586,8 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
         /** The route code of the trace. */
         val route: String get() = when (this) {
             is Cmd -> if (label.startsWith("phrase:")) "phrase" else "nlu"
-            is RelTemp, is Vol, Music, is Navigator, is Navigate, is Answer, is AppSetStart, SplitStart, is SplitApp -> "nlu"
+            is RelTemp, is Vol, Music, is Navigator, is Navigate, is Answer, is AppSetStart, is AppSetMissing, SplitStart,
+            is SplitApp -> "nlu"
             is Auto -> "automation"
             is None -> "agent"
         }
@@ -1612,6 +1655,11 @@ class VoiceController @Inject @Suppress("LongParameterList") constructor( // Hil
         // Session-stop reason of the play_music close; a new phrase never cancels that one.
         private const val REASON_PLAY_MUSIC = "play_music"
         private const val NO_NAVIGATOR = "Навигатор не установлен"
+
+        /** The short outcomes after a Latvian command. */
+        private val LATVIAN_OUTCOMES = mapOf(
+            "Готово" to "Gatavs", "Не получилось" to "Neizdevās", "Не понял" to "Nesapratu",
+        )
 
         // Playback window grace period after our own audio was last audible (or enqueued): the
         // tail of the agent's voice can still reach the mic (see lastSpeakingSeenMs). Not measured

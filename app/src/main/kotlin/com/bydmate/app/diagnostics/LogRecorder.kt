@@ -54,6 +54,7 @@ class LogRecorder internal constructor(
     private val autoStopMs: Long = LOG_MAX_DURATION_MS,
     private val maxSizeBytes: Long = LOG_MAX_SIZE_BYTES,
     private val endSnapshot: EndSnapshotSource? = null,
+    private val restartDelayMs: Long = RESTART_DELAY_MS,
     // Seam for tests; production spawns real logcat processes. Last, so callers can
     // pass it as a trailing lambda.
     private val exec: (Array<String>) -> Process,
@@ -92,6 +93,7 @@ class LogRecorder internal constructor(
     private class Session(val process: Process, val file: File, val startedAtMs: Long) {
         var pipeJob: Job? = null
         var autoStopJob: Job? = null
+        val spawnedAtMs: Long = System.currentTimeMillis()
 
         // Distinguishes the two ways the pipe can end: the size limit finishes the
         // recording for good, while EOF or a read error may be a logcat that could not
@@ -110,6 +112,10 @@ class LogRecorder internal constructor(
     @Volatile
     private var session: Session? = null
 
+    // How many logcats in a row ended right after their start.
+    @Volatile
+    private var quickDeaths = 0
+
     /**
      * Starts recording. [headerWriter] fills the file with the diagnostic header
      * before the logcat pipe is attached. No-op if a recording is already running.
@@ -121,6 +127,7 @@ class LogRecorder internal constructor(
 
     private suspend fun startLocked(headerWriter: suspend (File) -> Unit): StartResult {
         if (session != null) return StartResult.AlreadyRecording
+        quickDeaths = 0
 
         val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val fileName = "bydmate_logs_$timestamp.txt"
@@ -190,10 +197,26 @@ class LogRecorder internal constructor(
             } finally {
                 // Detached: teardown takes the lock this coroutine may be
                 // cancelled from, and the launch outlives that cancellation.
-                scope.launch { teardown(current, keepPending = !current.endedByLimit) }
+                scope.launch {
+                    val diedByItself = teardown(current, keepPending = !current.endedByLimit) != null
+                    if (diedByItself && !current.endedByLimit) restartAfterDeath(current)
+                }
             }
         }
         return current
+    }
+
+    /**
+     * logcat ended by itself in the middle of a recording: it is started again while the 2h window
+     * is open, so the file does not just stop. One that keeps dying right after its start (no
+     * READ_LOGS in this process) is left to the next service start after [MAX_QUICK_DEATHS] tries.
+     */
+    private suspend fun restartAfterDeath(dead: Session) {
+        val diedAtMs = System.currentTimeMillis()
+        quickDeaths = if (diedAtMs - dead.spawnedAtMs < QUICK_DEATH_MS) quickDeaths + 1 else 0
+        if (quickDeaths >= MAX_QUICK_DEATHS) return
+        delay(restartDelayMs)
+        mutex.withLock { resumeLocked("logcat ended", startArgs(diedAtMs, preRollMs = 0L)) }
     }
 
     /**
@@ -202,9 +225,9 @@ class LogRecorder internal constructor(
      * there is nothing to resume, the window expired or a recording is already running.
      */
     suspend fun resumeIfPending(): Boolean =
-        scope.async { mutex.withLock { resumeLocked() } }.await()
+        scope.async { mutex.withLock { resumeLocked("app restart", LOGCAT_ARGS) } }.await()
 
-    private fun resumeLocked(): Boolean {
+    private fun resumeLocked(after: String, args: Array<String>): Boolean {
         if (session != null) return false
 
         val prefs = pendingPrefs()
@@ -232,12 +255,12 @@ class LogRecorder internal constructor(
             FileOutputStream(target, /* append = */ true).bufferedWriter().use { writer ->
                 val stamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date(now))
                 writer.write(
-                    "=== LOG RESUMED after app restart at $stamp " +
+                    "=== LOG RESUMED after $after at $stamp " +
                         "(uptime ${SystemClock.elapsedRealtime() / 1000}s) ==="
                 )
                 writer.newLine()
             }
-            proc = exec(LOGCAT_ARGS)
+            proc = exec(args)
             publishSession(proc, target, startedAtMs, autoStopMs - elapsed)
             true
         } catch (_: Exception) {
@@ -274,9 +297,8 @@ class LogRecorder internal constructor(
         }
     }
 
-    private suspend fun teardown(current: Session, keepPending: Boolean = false) {
+    private suspend fun teardown(current: Session, keepPending: Boolean = false): Stopped? =
         mutex.withLock { teardownLocked(current, keepPending) }
-    }
 
     /**
      * The single exit path of a recording, idempotent: only the session that is
@@ -417,15 +439,18 @@ class LogRecorder internal constructor(
         // How far back a fresh recording replays the logcat buffer (the buffer itself is the
         // real limit: ~256 KB on DiLink).
         private const val PRE_ROLL_MS = 15 * 60 * 1000L
+        private const val RESTART_DELAY_MS = 5_000L
+        private const val QUICK_DEATH_MS = 60_000L
+        private const val MAX_QUICK_DEATHS = 5
 
         // Survives process death so a recording interrupted by ignition-off resumes.
         private const val PREFS_NAME = "log_recorder"
         private const val KEY_FILE_PATH = "file_path"
         private const val KEY_STARTED_AT_MS = "started_at_ms"
 
-        /** A fresh recording: [LOGCAT_ARGS] replaying the buffer from [PRE_ROLL_MS] before [nowMs]. */
-        internal fun startArgs(nowMs: Long): Array<String> {
-            val since = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(Date(nowMs - PRE_ROLL_MS))
+        /** A fresh recording: [LOGCAT_ARGS] replaying the buffer from [preRollMs] before [nowMs]. */
+        internal fun startArgs(nowMs: Long, preRollMs: Long = PRE_ROLL_MS): Array<String> {
+            val since = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(Date(nowMs - preRollMs))
             return arrayOf("logcat", "-v", "time", "-T", since) + LOGCAT_ARGS.copyOfRange(3, LOGCAT_ARGS.size)
         }
 
@@ -514,7 +539,7 @@ class LogRecorder internal constructor(
             // Voice speed wave: which TTS source spoke and its per-sentence synth time, LLM
             // retries, the per-round token usage line (prompt cache hits via cached_tokens) and
             // the push-to-talk connection prewarm.
-            "TtsRouter:*", "LlmAgentBackend:*", "OpenRouterClient:*", "HttpPrewarm:*",
+            "TtsRouter:*", "GeminiAsr:*", "LlmAgentBackend:*", "OpenRouterClient:*", "HttpPrewarm:*",
             // Drive mode switch: one line per attempt (flag, target before/after, speed, verdict).
             "DriveModeChannel:*",
             // Telegram reports: build (items taken / skipped, length), send, outbox add/drain/drop.

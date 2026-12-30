@@ -3,6 +3,7 @@ package com.bydmate.app.split
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
+import com.bydmate.app.voice.RussianTranslit
 import com.bydmate.app.voice.VoicePhrase
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,8 +18,8 @@ import javax.inject.Singleton
  * An app set for the Android 10 head units (DiLink 3 / 4): two apps side by side, started by a
  * phrase of the driver's own choice or at the start of the service.
  *
- * [name] is what follows «сплит» in the voice command ([AppSetStore.resolve]). [leftPkg] ends up in the left half; [rightPkg] in the
- * right one, or null to leave there whatever is on screen at that moment.
+ * [name] is what follows «открой» or «сплит» in the voice command ([AppSetStore.named],
+ * [AppSetStore.resolve]). [leftPkg] ends up in the left half; [rightPkg] in the right one, or null to leave there whatever is on screen at that moment.
  */
 data class AppSet(
     val id: String,
@@ -109,34 +110,74 @@ class AppSetStore(private val prefs: SharedPreferences? = null) {
     }
 
     /**
-     * The set an utterance asks for, or null when it asks for none.
+     * The set asked for by an utterance that names the split ([AppSetPhrase]), or null.
      *
-     * - «сплит», «включи / открой / запусти сплит», «разделение экрана», «включи / открой разделение
-     *   экрана», «раздели экран»: the default set, the first in the list.
-     * - «сплит <название>» (also after «включи», «открой», «запусти»): the set with that name. The
-     *   name is compared by its letters, without spaces, and a slip of the recognizer is forgiven
+     * - «сплит», «открой разделение экрана», «раздели экран»: the default set, the first in the list.
+     * - «открой разделение экрана 2», «сплит два», «открой второй комплект»: the set by its place in
+     *   the list; a number no set has opens nothing ([missingNumber]).
+     * - «сплит <название>», «открой комплект <название>»: the set with that name. The name is
+     *   compared by its letters, without spaces, and a slip of the recognizer is forgiven
      *   ([nameDistanceLimit]): an invented word is written differently every time. With one set
      *   saved, whatever follows «сплит» is that set, unless [oneSetTakesAny] is false (the words
      *   name an app, which the voice then puts into a split of its own).
      *
-     * The bare name never opens a set: it would collide with «открой тикток» and the like.
+     * «открой <название>» is [named]: it shares its words with car commands and app names, which
+     * the caller weighs against it.
      */
     fun resolve(transcript: String, oneSetTakesAny: Boolean = true): AppSet? {
         val sets = _sets.value
-        val heard = VoicePhrase.words(transcript)
-        if (sets.isEmpty() || heard.isEmpty()) return null
-        if (DEFAULT_PHRASES.any { it == heard }) return sets.first()
-        val rest = heard.dropWhile { it in LEAD_VERBS }
-        val prefix = rest.firstOrNull() ?: return null
-        val name = rest.drop(1)
-        if (name.isEmpty() || editDistance(prefix, SPLIT_WORD) > 1) return null
-        if (sets.size == 1 && oneSetTakesAny) return sets.first()
-        val spoken = name.joinToString("")
-        val scored = sets.mapNotNull { set ->
-            val key = VoicePhrase.words(set.name).joinToString("")
-            val distance = editDistance(spoken, key)
-            (set to distance).takeIf { distance <= nameDistanceLimit(key) }
+        if (sets.isEmpty()) return null
+        return when (val phrase = AppSetPhrase.of(transcript)) {
+            AppSetPhrase.First -> sets.first()
+            is AppSetPhrase.Number -> closest(listOf(phrase.number.toString()), 0) ?: sets.getOrNull(phrase.number - 1)
+            is AppSetPhrase.AfterHead ->
+                if (phrase.split && sets.size == 1 && oneSetTakesAny) sets.first() else closest(phrase.name)
+            is AppSetPhrase.AfterVerb, null -> null
         }
+    }
+
+    /** The number an utterance asks for when no set has it, else null. */
+    fun missingNumber(transcript: String): Int? {
+        val phrase = AppSetPhrase.of(transcript) as? AppSetPhrase.Number ?: return null
+        return phrase.number.takeIf { _sets.value.isNotEmpty() && resolve(transcript) == null }
+    }
+
+    /**
+     * «открой <название>» (also «включи», «запусти»): the set of that name. [exact] accepts only
+     * the name itself; without it a recognizer slip is forgiven, except in a name shorter than
+     * [MIN_FUZZY_CHARS] letters, where one letter makes another word.
+     */
+    fun named(transcript: String, exact: Boolean): AppSet? {
+        val phrase = AppSetPhrase.of(transcript) as? AppSetPhrase.AfterVerb ?: return null
+        val sure = closest(phrase.name, 0)
+        if (exact || sure != null) return sure
+        return closest(phrase.name)?.takeIf { key(it).length >= MIN_FUZZY_CHARS }
+    }
+
+    /** The set the agent asks for by [request]: a number, a name, or nothing for the first one.
+     *  [exact] takes only the name itself, for words that may just as well name an app. */
+    fun find(request: String, exact: Boolean = false): AppSet? {
+        val words = AppSetPhrase.words(request)
+        if (words.isEmpty()) return defaultSet()
+        closest(words, 0)?.let { return it }
+        if (exact) return null
+        return resolve(request, oneSetTakesAny = false) ?: resolve("сплит $request", oneSetTakesAny = false)
+    }
+
+    private fun key(set: AppSet): String = AppSetPhrase.words(set.name).joinToString("")
+
+    /** The one set whose name is nearest to [name] within [limit] letters (by default as many as
+     *  its length allows): first as written, then by sound when the recognizer used Latin letters. */
+    private fun closest(name: List<String>, limit: Int? = null): AppSet? {
+        val spoken = name.joinToString("")
+        nearest(limit) { editDistance(spoken, key(it)) }?.let { return it }
+        if (!RussianTranslit.hasLatin(spoken)) return null
+        return nearest(limit) { editDistance(RussianTranslit.fold(spoken), RussianTranslit.fold(key(it))) }
+    }
+
+    private fun nearest(limit: Int?, distance: (AppSet) -> Int): AppSet? {
+        val scored = _sets.value.map { it to distance(it) }
+            .filter { (set, letters) -> letters <= (limit ?: nameDistanceLimit(key(set))) }
         val best = scored.minOfOrNull { it.second } ?: return null
         return scored.filter { it.second == best }.singleOrNull()?.first
     }
@@ -208,8 +249,7 @@ class AppSetStore(private val prefs: SharedPreferences? = null) {
 
     companion object {
         private const val TAG = "AppSetStore"
-        private const val SPLIT_WORD = "сплит"
-        private val LEAD_VERBS = setOf("включи", "открой", "запусти")
+        private const val MIN_FUZZY_CHARS = 5
         private val DEFAULT_PHRASES = listOf(
             "сплит", "включи сплит", "открой сплит", "запусти сплит",
             "разделение экрана", "включи разделение экрана", "открой разделение экрана", "запусти разделение экрана",

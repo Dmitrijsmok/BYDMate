@@ -47,12 +47,14 @@ class VoiceJournalTest {
             detail = "Окна закрыты",
             outcome = VoiceJournalEntry.Outcome.ERROR,
             reason = "нет сети",
-            tools = listOf(AgentToolOutcome("vehicle_control", true), AgentToolOutcome("read_state", false)),
+            tools = listOf(AgentToolOutcome("vehicle_control", true),
+                AgentToolOutcome("read_state", false, """{"what":"windows"}""", "нет данных")),
             answer = "Окна закрыты",
             command = "windows_close_all",
             refusal = VoiceRefusal.UNRECOGNIZED,
             asrMs = 310L,
             dispatchMs = 1_200L,
+            asrBy = "local:timeout",
         )
         val bare = entry("открой окна").copy(timestampMs = 5L, route = VoiceJournalEntry.Route.REFUSED)
         journal(file).apply { add(bare); add(full) }

@@ -275,12 +275,25 @@ class LlmAgentBackendTest {
     }
 
     @Test
-    fun `empty reply with finish_reason stop is not retried`() = runTest {
+    fun `empty reply with finish_reason stop to the driver's phrase is retried once`() = runTest {
+        coEvery { resolver.primary() } returns conn("openrouter")
+        coEvery { resolver.fallback() } returns null
+        coEvery { client.chatRaw(any(), any(), any(), any(), any(), any()) } returnsMany listOf(
+            Result.success(JSONObject("""{"finish_reason":"stop"}""")),
+            Result.success(okMessage()),
+        )
+        val r = backend.chat(listOf(AgentMessage.User("q")), null)
+        assertEquals("привет", r.getOrThrow().content)
+        coVerify(exactly = 2) { client.chatRaw(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `empty reply with finish_reason stop after a tool result is not retried`() = runTest {
         coEvery { resolver.primary() } returns conn("openrouter")
         coEvery { resolver.fallback() } returns null
         coEvery { client.chatRaw(any(), any(), any(), any(), any(), any()) } returns
             Result.success(JSONObject("""{"finish_reason":"stop"}"""))
-        val r = backend.chat(listOf(AgentMessage.User("q")), null)
+        val r = backend.chat(listOf(AgentMessage.User("q"), AgentMessage.Tool("c1", """{"ok":true}""")), null)
         assertTrue(r.isSuccess)
         assertTrue(r.getOrThrow().content.isNullOrBlank())
         coVerify(exactly = 1) { client.chatRaw(any(), any(), any(), any(), any(), any()) }

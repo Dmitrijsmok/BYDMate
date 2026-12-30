@@ -7,7 +7,7 @@ import java.util.Locale
 
 /** The «--- voice ---» block of the diagnostic dump: counters over the whole persisted journal,
  *  then one line per session, newest first:
- *  `<time> route=<r> heard="<t>" cmd=<c> reason=<r> result=<r> asr=<ms> dispatch=<ms>`. */
+ *  `<time> route=<r> heard="<t>" cmd=<c> reason=<r> result=<r> asr=<ms> dispatch=<ms> by=<recognizer>`. */
 object VoiceJournalDump {
     fun lines(entries: List<VoiceJournalEntry>, limit: Int, answerChars: Int): List<String> {
         if (entries.isEmpty()) return listOf("(no voice sessions)")
@@ -24,9 +24,9 @@ object VoiceJournalDump {
         entries.take(limit).forEach { e ->
             out += "${stamp.format(Date(e.timestampMs))} route=${e.route.code} heard=\"${oneLine(e.transcript)}\"" +
                 " cmd=${e.command?.let(::oneLine) ?: "-"} reason=${e.refusal ?: "-"} result=${result(e)}" +
-                " asr=${e.asrMs ?: "-"} dispatch=${e.dispatchMs ?: "-"}"
+                " asr=${e.asrMs ?: "-"} dispatch=${e.dispatchMs ?: "-"}" + e.asrBy?.let { " by=$it" }.orEmpty()
             if (e.tools.isNotEmpty()) {
-                out += "  tools: " + e.tools.joinToString(", ") { "${it.name}:${if (it.ok) "ok" else "err"}" }
+                out += "  tools: " + e.tools.joinToString(", ") { oneLine(it.line()) }
             }
             e.answer?.let { out += "  answer: " + AgentTrace.clip(oneLine(it), answerChars) }
         }

@@ -3,7 +3,7 @@ package com.bydmate.app.voice
 import com.bydmate.app.data.automation.RouteNavigatorUris
 
 /**
- * The built-in Russian command dictionary (Java resource [RESOURCE]): a closed list of phrase
+ * A built-in command dictionary (Java resources [RESOURCE], [LATVIAN_RESOURCE]): a closed list of phrase
  * templates, expanded at load into every phrase they accept. A phrase runs offline only when it
  * equals one of them word for word after [words]; the file header documents the format. Numbers
  * stay symbolic in the expansion ("#"), each place keeping the values it accepts. Pure.
@@ -16,6 +16,9 @@ class VoiceDictionary internal constructor(
 
     /** Distinct word-sequence keys the dictionary indexes phrases under. */
     val keyCount: Int get() = byKey.size
+
+    /** Every word a phrase of the dictionary may hold. */
+    val vocabulary: Set<String> by lazy { byKey.keys.flatMapTo(HashSet()) { it.split(' ') } - NUM }
 
     /**
      * What [words] (already normalized by [words]) runs, or null when no phrase equals them or two
@@ -58,14 +61,15 @@ class VoiceDictionary internal constructor(
 
     companion object {
         const val RESOURCE = "voice/ru_commands.txt"
+        const val LATVIAN_RESOURCE = "voice/lv_commands.txt"
         internal const val NUM = "#"
 
         /** Politeness and address words: dropped from the utterance anywhere, never in a template. */
-        val FILLERS: Set<String> = VoicePhrase.FILLERS + setOf("спасибо", "хочу", "я")
+        val FILLERS: Set<String> = VoicePhrase.FILLERS + setOf("спасибо", "хочу", "я", "paldies", "gribu", "vari")
 
-        fun load(): VoiceDictionary {
-            val stream = requireNotNull(VoiceDictionary::class.java.classLoader?.getResourceAsStream(RESOURCE)) {
-                "$RESOURCE is missing"
+        fun load(resource: String = RESOURCE): VoiceDictionary {
+            val stream = requireNotNull(VoiceDictionary::class.java.classLoader?.getResourceAsStream(resource)) {
+                "$resource is missing"
             }
             return parse(stream.bufferedReader(Charsets.UTF_8).use { it.readText() })
         }

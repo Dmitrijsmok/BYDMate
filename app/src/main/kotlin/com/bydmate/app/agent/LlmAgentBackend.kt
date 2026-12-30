@@ -67,14 +67,16 @@ class LlmAgentBackend @Inject constructor(
             return call(conn, toWire(messages), tools, guarded, withExtras = false)
         }
 
-        // HTTP 200 with no text, no tool calls and finish_reason "error" is an upstream hiccup
-        // (seen on OpenRouter/Gemini) wearing a success status, not a real answer: treated as
-        // transient and retried like a 5xx/429 — but never once a delta already reached the
-        // caller, same as the forwarded guard everywhere else in this method.
+        // HTTP 200 with no text and no tool calls is an upstream hiccup (seen on OpenRouter/Gemini
+        // with finish_reason "error", but a "stop" can be just as empty) wearing a success status:
+        // treated as transient and retried like a 5xx/429 — but never once a delta already reached
+        // the caller, same as the forwarded guard everywhere else in this method. Right after a
+        // tool result an empty "stop" means "done, nothing to add": the caller words that itself.
+        val afterTool = messages.lastOrNull() is AgentMessage.Tool
         fun isEmptyErrorReply(result: Result<AgentReply>): Boolean {
             val reply = result.getOrNull() ?: return false
-            return !forwarded && reply.finishReason == FINISH_REASON_ERROR &&
-                reply.content.isNullOrBlank() && reply.toolCalls.isEmpty()
+            return !forwarded && reply.content.isNullOrBlank() && reply.toolCalls.isEmpty() &&
+                (reply.finishReason == FINISH_REASON_ERROR || !afterTool)
         }
 
         var result = attempt(primary)
@@ -83,7 +85,7 @@ class LlmAgentBackend @Inject constructor(
         // request (retry or fallback) would speak it twice. Fail fast instead.
         if (forwarded) return interrupted(result)
         if ((isTransient(result.exceptionOrNull()) || isEmptyErrorReply(result)) && nowMs() - startedAt < RETRY_BUDGET_MS) {
-            if (isEmptyErrorReply(result)) Log.w(TAG, "empty reply with finish_reason=error, retrying")
+            if (isEmptyErrorReply(result)) Log.w(TAG, "empty reply, finish_reason=${result.getOrNull()?.finishReason}, retrying")
             result = attempt(primary)
             if (result.isSuccess && !isEmptyErrorReply(result)) return result
             if (forwarded) return interrupted(result)

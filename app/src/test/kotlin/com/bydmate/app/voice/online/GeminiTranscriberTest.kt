@@ -108,6 +108,13 @@ class GeminiTranscriberTest {
         assertEquals(listOf(OnlineTtsFailureKind.OTHER), failures)
     }
 
+    @Test fun `why a phrase was left to the local recognizer is kept until the next one`() = runTest {
+        val asr = transcriber(null, 200 to """{"candidates":[{"content":{}}]}""", 200 to LATVIAN, 429 to "{}")
+        assertNull(asr.lastMiss)
+        val misses = (1..5).map { asr.recognize(PHRASE); asr.lastMiss }
+        assertEquals(listOf("error", "empty", null, "quota", "paused"), misses)
+    }
+
     @Test fun `an answer without words or not json leaves the phrase to the local recognizer`() = runTest {
         val asr = transcriber(200 to """{"candidates":[{"content":{}}]}""", 200 to "<html>")
         assertNull(asr.recognize(PHRASE))

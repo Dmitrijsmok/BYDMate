@@ -77,11 +77,13 @@ class GigaAmPreRollTest {
             var prewarmed = 0
             override suspend fun prewarm() { prewarmed++ }
             override suspend fun recognize(samples: FloatArray): String? = answers.removeFirst()
+            override val lastMiss = "timeout"
         }
         val recognizer = Recognizer()
         val engine = GigaAmAsrEngine(manager(), { recognizer }, { Vad() }, online = online)
         val events = engine.transcribe(pcm(12)).toList()
         assertEquals(listOf("Atver logu", "exact"), events.filterIsInstance<ContinuousAsrEvent.Utterance>().map { it.text })
+        assertEquals(listOf("google", "local:timeout"), events.filterIsInstance<ContinuousAsrEvent.Utterance>().map { it.by })
         assertEquals(1, recognizer.decoded.size)
         assertEquals(1, online.prewarmed)
     }

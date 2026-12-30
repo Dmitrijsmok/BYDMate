@@ -48,20 +48,26 @@ class GeminiTranscriber @Suppress("LongParameterList") constructor( // DI-provid
     // Moves on when Google does not offer the model to this account.
     @Volatile private var modelIndex = 0
 
+    @Volatile override var lastMiss: String? = null
+        private set
+
     override suspend fun prewarm() {
         if (enabled() && apiKey().isNotBlank()) HttpPrewarm.fire(http, baseUrl)
     }
 
     override suspend fun recognize(samples: FloatArray): String? {
         val key = if (enabled()) apiKey().trim() else ""
-        if (key.isEmpty() || refusal?.let { it.key == key && nowMs() < it.untilMs } == true) return null
+        val paused = refusal?.let { it.key == key && nowMs() < it.untilMs } == true
+        lastMiss = if (paused) "paused" else null
+        if (key.isEmpty() || paused) return null
         val startedAt = nowMs()
         return try {
             val transcript = withContext(Dispatchers.IO) { request(key, payload(samples)) }
             refusal = null
             reported = null
             val text = plain(transcript.text)
-            trace(if (text.isEmpty()) "empty" else "ok", startedAt, transcript.language)
+            if (text.isEmpty()) lastMiss = "empty"
+            trace(lastMiss ?: "ok", startedAt, transcript.language)
             text.ifEmpty { null }
         } catch (e: IOException) {
             onRequestFailed(key, e, startedAt)
@@ -73,14 +79,13 @@ class GeminiTranscriber @Suppress("LongParameterList") constructor( // DI-provid
         val kind = (e as? OnlineTtsRefusedException)?.kind ?: OnlineTtsFailureKind.OTHER
         if (e is OnlineTtsRefusedException) refusal = Refusal(key, nowMs() + REFUSAL_PAUSE_MS)
         Log.w(TAG, "online recognition failed: ${e.message}")
-        trace(
-            when {
-                e is InterruptedIOException -> "timeout"
-                kind == OnlineTtsFailureKind.OTHER -> "error"
-                else -> kind.name.lowercase()
-            },
-            startedAt,
-        )
+        val miss = when {
+            e is InterruptedIOException -> "timeout"
+            kind == OnlineTtsFailureKind.OTHER -> "error"
+            else -> kind.name.lowercase()
+        }
+        lastMiss = miss
+        trace(miss, startedAt)
         if (reported != kind) {
             reported = kind
             onFailure(kind)

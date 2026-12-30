@@ -1389,6 +1389,7 @@
     <string name="settings_asr_gigaam_delete">Удалить модель</string>
     <string name="settings_asr_gigaam_download_failed">Не удалось скачать модель</string>
     <string name="settings_asr_gigaam_no_space">Недостаточно места: нужно %1$d МБ, свободно %2$d МБ</string>
+    <string name="settings_tts_studio_latvian_hint">Чтобы говорить по-латышски, включите ниже: «Распознавание речи» → «Латышский и русский, через Google».</string>
     <string name="settings_asr_source_label">Язык и способ</string>
     <string name="settings_asr_source_offline">Русский, офлайн</string>
     <string name="settings_asr_source_google">Латышский и русский, через Google</string>
@@ -2435,7 +2436,7 @@
     <string name="settings_split_autostart_title">Открывать при запуске</string>
     <string name="settings_split_autostart_desc">При каждом включении машины, на любой скорости; если на экране камера, после её закрытия. Выбранный механизм открывает сохранённую пару, «Пополам 1:1» — первый комплект.</string>
     <string name="settings_section_app_sets_title">Комплекты 1:1</string>
-    <string name="settings_app_sets_howto">Голос:\n• «сплит» или «включи разделение экрана» — первый комплект в списке;\n• «сплит» и название — нужный комплект. Название любое, небольшие ошибки распознавания прощаются.\n• «сплит» и название приложения (или «добавь &lt;приложение&gt; в сплит») — это приложение слева, то, что на экране, справа. Название комплекта важнее.\nВиджет: тап по левой части открывает первый комплект.\nНе выбрано второе приложение: останется то, что открыто сейчас.</string>
+    <string name="settings_app_sets_howto">Голос:\n• «открой» («atver») и название — нужный комплект. Название любое, небольшие ошибки распознавания прощаются.\n• «открой разделение экрана» — первый комплект в списке, «открой разделение экрана 2» — второй.\n• «сплит» и название приложения (или «добавь &lt;приложение&gt; в сплит») — это приложение слева, то, что на экране, справа. Название комплекта важнее.\nВиджет: тап по левой части открывает первый комплект.\nНе выбрано второе приложение: останется то, что открыто сейчас.</string>
     <string name="settings_app_sets_add_title">Новый комплект</string>
     <string name="settings_app_sets_add">Добавить</string>
     <string name="settings_app_sets_name_label">Название (голосовая команда)</string>

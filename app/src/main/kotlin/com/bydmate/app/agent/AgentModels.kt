@@ -19,13 +19,18 @@ data class AgentReply(
     val finishReason: String? = null,
 )
 
-/** Outcome of one tool call within an agent turn — journal/observability only. */
-data class AgentToolOutcome(val name: String, val ok: Boolean)
+/** Outcome of one tool call within an agent turn — journal/observability only: [args] as the model
+ *  sent them and the [error] the tool answered, each cut to one short line. */
+data class AgentToolOutcome(val name: String, val ok: Boolean, val args: String? = null, val error: String? = null) {
+    /** `vehicle_control {"command":"sunroof_open"}:ok`, `split_screen {…}:err (reason)`. */
+    fun line(): String =
+        name + args?.let { " $it" }.orEmpty() + (if (ok) ":ok" else ":err") + error?.let { " ($it)" }.orEmpty()
+}
 
 /** Outcome of one user request to the agent. */
 sealed interface AgentResult {
     data class Answer(val text: String, val tools: List<AgentToolOutcome> = emptyList()) : AgentResult
     /** Feature off or not configured — caller degrades to the pre-agent behaviour. */
     data object Disabled : AgentResult
-    data class Error(val message: String) : AgentResult
+    data class Error(val message: String, val tools: List<AgentToolOutcome> = emptyList()) : AgentResult
 }

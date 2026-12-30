@@ -55,6 +55,7 @@ class VoiceControllerPrecedenceTest {
         val dispatcher: ActionDispatcher,
         val engine: AutomationEngine,
         val journal: VoiceJournal,
+        val agent: AgentOrchestrator,
     ) {
         val dispatched: MutableList<String> = Collections.synchronizedList(mutableListOf())
         val actions: MutableList<ActionDef> = Collections.synchronizedList(mutableListOf())
@@ -130,7 +131,7 @@ class VoiceControllerPrecedenceTest {
                 dagger.Lazy { split.manager },
             )
         }
-        return Rig(controller, asr, dispatcher, engine, journal).also { r ->
+        return Rig(controller, asr, dispatcher, engine, journal, agent).also { r ->
             coEvery { dispatcher.dispatch(any<ActionDef>(), any()) } answers {
                 r.dispatched += firstArg<ActionDef>().command
                 r.actions += firstArg<ActionDef>()
@@ -354,6 +355,55 @@ class VoiceControllerPrecedenceTest {
 
         assertEquals(expected, r.say(text).command)
         coVerify(exactly = 0) { launcher.launch(any()) }
+    }
+
+    private val namedSets = AppSetStore().apply {
+        upsert(AppSet("set1", "Музыка и навигация", "ru.yandex.music", "ru.yandex.yandexnavi"))
+        upsert(AppSet("set2", "Видео", "com.google.android.youtube"))
+    }
+
+    @Test fun `open and the set name opens the set without the word split`() {
+        val launcher = setLauncher()
+        val apps: suspend (String) -> String? = { "ru.yandex.music".takeIf { _ -> it == "музыка и навигация" } }
+        listOf("Открой музыка и навигация", "открой музыку и навигацию").forEach { text ->
+            val r = rig(null, VoiceUserPhrases(), appSets = namedSets to launcher, split = SplitSetup(apps = apps))
+            assertEquals(text, "appset:Музыка и навигация", r.say(text).command)
+        }
+        coVerify(exactly = 2) { launcher.launch(match { it.id == "set1" }) }
+    }
+
+    @Test fun `the split screen phrase with a number opens that set`() {
+        val launcher = setLauncher()
+        val r = rig(null, VoiceUserPhrases(), appSets = namedSets to launcher)
+
+        assertEquals("appset:Видео", r.say("открой разделение экрана 2").command)
+        coVerify(exactly = 1) { launcher.launch(match { it.id == "set2" }) }
+    }
+
+    @Test fun `a number no set has is refused with the reason`() {
+        val launcher = setLauncher()
+        val entry = rig(null, VoiceUserPhrases(), appSets = namedSets to launcher).say("открой разделение экрана 7")
+
+        assertEquals(VoiceJournalEntry.Outcome.BLOCKED, entry.outcome)
+        assertEquals("appset:7", entry.command)
+        assertEquals("no set with this number", entry.reason)
+        coVerify(exactly = 0) { launcher.launch(any()) }
+    }
+
+    @Test fun `right after the agent's question a set still opens`() {
+        val launcher = setLauncher()
+        val r = rig(null, VoiceUserPhrases(), appSets = namedSets to launcher)
+        coEvery { r.agent.expectsFollowUp() } returns true
+
+        assertEquals("appset:Музыка и навигация", r.say("открой музыка и навигация").command)
+        coVerify(exactly = 0) { r.agent.ask(any(), any(), any()) }
+    }
+
+    @Test fun `the Latvian shade phrase moves the shade without the agent`() {
+        val r = rig(null, VoiceUserPhrases())
+
+        assertEquals(VoiceJournalEntry.Route.NLU, r.say("Atver saules sargu").route)
+        assertEquals(listOf("遮阳帘打开"), r.dispatched.toList())
     }
 
     @Test fun `an automation phrase outranks an app set`() {

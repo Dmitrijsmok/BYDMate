@@ -1,0 +1,217 @@
+# BYDMate built-in voice commands, Latvian.
+#
+# The format is the one of ru_commands.txt (its header documents it). Differences:
+#   - diacritics do not matter: "lūku" and "luku" are the same word to the matcher;
+#   - "un" joins two commands, as «и» does in Russian;
+#   - questions are left out on purpose: the built-in answers are Russian sentences, the agent
+#     answers in Latvian.
+# "Saules sargs" is the shade under the glass roof (遮阳帘), "lūka" is the sunroof itself (天窗).
+
+# ---- Verbs ---------------------------------------------------------------------------------
+
+rule open: atver|atvērt|atveriet|nolaid|nolaist|nolaidiet
+rule close: aizver|aizvērt|aizveriet|pacel|pacelt|paceliet
+# Lids only open and close: "nolaid" and "pacel" say nothing clear there.
+rule open_lid: atver|atvērt|atveriet|attaisi|attaisīt
+rule close_lid: aizver|aizvērt|aizveriet|aiztaisi|aiztaisīt
+rule ajar: paver|pavērt|paveriet
+rule air: izvēdini|izvēdināt|vēdini
+rule set: uzliec|uzlikt|iestati|iestatīt|uzstādi|noregulē
+rule on: ieslēdz|ieslēgt|ieslēdziet
+rule off: izslēdz|izslēgt|izslēdziet
+
+# ---- How far an opening goes ---------------------------------------------------------------
+
+rule full: pilnībā|pilnīgi|līdz galam|pavisam
+rule half: līdz pusei|pa pusei|uz pusi
+rule little: nedaudz|mazliet|drusku|drusciņ
+rule prep: uz|līdz|par
+rule pct_word: procentiem|procentus|procentu|procenti|процентов
+range wpct: 1..100
+range wspct: 1..99
+list pcts: 100 => 全开
+list roof_pct: 7..49 => 天窗通风 ; 50..99 => 天窗打开50 ; 100 => 天窗打开100
+
+# ---- Windows -------------------------------------------------------------------------------
+# As in Russian: a bare "logu" is the driver's, "kreiso" / "labo" alone are the rear ones.
+
+rule logu: logu|lodziņu
+list win: <logu>|manu <logu>|(vadītāja|šofera) [puses] <logu>|priekšējo kreiso <logu>
+        |kreiso priekšējo <logu> => 主驾 ;
+    pasažiera [puses] <logu>|priekšējo labo <logu>|labo priekšējo <logu> => 副驾 ;
+    kreiso <logu>|(aizmugurējo|pakaļējo) kreiso <logu>|kreiso (aizmugurējo|pakaļējo) <logu> => 后左 ;
+    labo <logu>|(aizmugurējo|pakaļējo) labo <logu>|labo (aizmugurējo|pakaļējo) <logu> => 后右
+rule wins_all: logus|visus logus
+rule wins_front: [abus] priekšējos logus|logus priekšā
+rule wins_rear: [abus] (aizmugurējos|pakaļējos) logus|logus aizmugurē
+list wins: <wins_all> => 车窗 ; <wins_front> => 前排车窗 ; <wins_rear> => 后排车窗
+list wins_each: <wins_all> => 主驾,副驾,后左,后右 ; <wins_front> => 主驾,副驾 ; <wins_rear> => 后左,后右
+
+<open> {win} [<full>] => {win}打开100
+<open> <full> {win} => {win}打开100
+<open> {wins} [<full>] => {wins}全开
+<open> <full> {wins} => {wins}全开
+<close> {win} [<full>] => {win}打开0
+<close> <full> {win} => {win}打开0
+<close> {wins} [<full>] => {wins}关闭
+<close> <full> {wins} => {wins}关闭
+
+(<open>|<close>|<ajar>) {win} <half> => {win}半开
+<open> <half> {win} => {win}半开
+(<open>|<close>|<ajar>) {wins} <half> => {wins}半开
+<open> <half> {wins} => {wins}半开
+
+<ajar> {win} [<little>] => {win}通风
+<open> {win} <little> => {win}通风
+<open> <little> {win} => {win}通风
+<ajar> <little> {win} => {win}通风
+<ajar> {wins} [<little>] => {wins}通风
+<open> {wins} <little> => {wins}通风
+<open> <little> {wins} => {wins}通风
+<ajar> <little> {wins} => {wins}通风
+<air> (salonu|mašīnu|automašīnu|auto) => 车窗通风
+
+<open> {win} [<prep>] {wpct} [<pct_word>] => {win}打开{wpct}
+<open> {wins} [<prep>] {pcts} [<pct_word>] => {wins}{pcts}
+<open> {wins_each} [<prep>] {wspct} [<pct_word>] => {wins_each}打开{wspct}
+
+# ---- Sunroof and its shade -----------------------------------------------------------------
+
+rule roof: lūku|jumta lūku|jumtu|panorāmas lūku
+rule shade: saules (sargu|aizsargu|aizkaru|aizsegu)|(saulessargu|saulsargu)|aizkaru|štorku|žalūziju
+    |(lūkas|jumta) (aizkaru|štorku|žalūziju|saules sargu)
+<open_lid> <roof> [<full>] => 天窗打开100
+<open_lid> <full> <roof> => 天窗打开100
+<close_lid> <roof> [<full>] => 天窗打开0
+<close_lid> <full> <roof> => 天窗打开0
+(<open_lid>|<close_lid>|<ajar>) <roof> <half> => 天窗打开50
+<ajar> <roof> [<little>] => 天窗通风
+<open_lid> <roof> <little> => 天窗通风
+<open_lid> <roof> [<prep>] {roof_pct} [<pct_word>] => {roof_pct}
+<open_lid> <shade> [<full>] => 遮阳帘打开
+<open_lid> <full> <shade> => 遮阳帘打开
+<close_lid> <shade> [<full>] => 遮阳帘关闭
+<close_lid> <full> <shade> => 遮阳帘关闭
+
+rule all_wins: logus|visus logus
+<open_lid> <all_wins> un <roof> => 车窗全开 + 天窗打开100
+<open_lid> <roof> un <all_wins> => 天窗打开100 + 车窗全开
+<close_lid> <all_wins> un <roof> => 车窗关闭 + 天窗打开0
+<close_lid> <roof> un <all_wins> => 天窗打开0 + 车窗关闭
+<close_lid> <roof> un <shade> => 天窗打开0 + 遮阳帘关闭
+
+# ---- Seats ---------------------------------------------------------------------------------
+
+rule heat: apsildi|sildīšanu
+rule blow: ventilāciju|vēdināšanu|dzesēšanu
+rule seat1: sēdekļa|krēsla
+rule seats: sēdekļu|krēslu
+list seat: <seat1>|(vadītāja|šofera|mana) <seat1>|kreisā [priekšējā] <seat1> => 主驾 ;
+    pasažiera <seat1>|labā [priekšējā] <seat1> => 副驾 ;
+    <seats>|(abu|visu|priekšējo) <seats> => 主驾,副驾
+list lvl: [uz] 1|1 līmeni|[uz] pirmo [līmeni]|uz minimumu => 1 ;
+    [uz] 2|2 līmeni|[uz] otro [līmeni] => 2 ;
+    [uz] 3|3 līmeni|[uz] trešo [līmeni]|uz maksimumu => 3
+(<on>|<set>) {seat} <heat> => {seat}座椅加热1档
+(<on>|<set>) {seat} <heat> {lvl} => {seat}座椅加热{lvl}档
+<off> {seat} <heat> => {seat}座椅加热关闭
+(<on>|<set>) {seat} <blow> => {seat}座椅通风1档
+(<on>|<set>) {seat} <blow> {lvl} => {seat}座椅通风{lvl}档
+<off> {seat} <blow> => {seat}座椅通风关闭
+
+# ---- Steering wheel and mirrors ------------------------------------------------------------
+
+<on> stūres <heat> => 方向盘加热
+<off> stūres <heat> => 关闭方向盘加热
+<on> spoguļu <heat> => 后视镜加热
+<off> spoguļu <heat> => 关闭后视镜加热
+
+# ---- Climate -------------------------------------------------------------------------------
+
+rule ac: kondicionieri|kondicionētāju|klimatu|klimata kontroli|klimatkontroli
+<on> <ac> => 自动空调
+<off> <ac> => 关闭空调
+<on> [gaisa] recirkulāciju => 内循环
+<off> [gaisa] recirkulāciju => 外循环
+rule windshield: vējstikla|priekšējā stikla
+<on> <windshield> (apsildi|appūti|nopūti|atkausēšanu) => 吹前挡
+<off> <windshield> (apsildi|appūti|nopūti|atkausēšanu) => 关闭吹前挡
+
+range temp: 16..33
+rule deg: grādi|grādus|grādiem|grādu
+<set> temperatūru [uz] {temp} [<deg>] => 设置温度{temp}
+solo temperatūra {temp} [<deg>] => 设置温度{temp}
+<set> [uz] {temp} <deg> => 设置温度{temp}
+solo {temp} <deg> => 设置温度{temp}
+[padari|uztaisi] siltāk => TEMP +1
+[padari|uztaisi] (vēsāk|aukstāk) => TEMP -1
+[man] [ir] auksti|man salst => TEMP +1
+[man] [ir] karsti => TEMP -1
+
+range fan: 1..7
+rule fan_obj: ventilatoru|ventilatora ātrumu|pūtēju
+(<set>|<on>) <fan_obj> [uz] {fan} => 风量{fan}
+
+# ---- Media volume --------------------------------------------------------------------------
+
+range vol: 0..100
+skaļāk => VOL +1
+klusāk => VOL -1
+(palielini|pagriez skaļāk) (skaļumu|skaņu) => VOL +1
+(samazini|pagriez klusāk) (skaļumu|skaņu) => VOL -1
+<off> skaņu => VOL mute
+<on> skaņu => VOL unmute
+<set> (skaļumu|skaņu) [uz] {vol} [<pct_word>] => VOL {vol}
+solo skaļums {vol} [<pct_word>] => VOL {vol}
+
+# ---- Yandex Music and navigation -------------------------------------------------------------
+
+rule launch: atver|atvērt|ieslēdz|ieslēgt|palaid|palaist
+<launch> (yandex|jandeks|jandex) (mūziku|mūzika|music) => MUSIC
+<launch> (navigāciju|navigatoru|navigatoriju) => NAVIGATOR
+<launch> (waze|veizu) => NAVIGATOR waze
+<launch> (google maps|google kartes|gūgles kartes) => NAVIGATOR google_maps
+<launch> (yandex|jandeks|jandex) kartes => NAVIGATOR maps
+
+list home_work: mājās|uz mājām => home ; uz darbu => work
+(brauc|braucam|ved mani|vedi mani) {home_work} => NAVIGATE {home_work}
+<set> maršrutu {home_work} => ROUTE {home_work}
+solo maršruts {home_work} => ROUTE {home_work}
+
+# ---- Locks and trunk -----------------------------------------------------------------------
+
+rule car: mašīnu|automašīnu|auto
+(aizslēdz|aizslēgt|noslēdz|bloķē) (<car>|durvis) => 车门上锁
+(atslēdz|atslēgt|atbloķē) (<car>|durvis) => 车门解锁
+<open_lid> [aizmugurējo] bagāžnieku => 开后备箱
+<close_lid> [aizmugurējo] bagāžnieku => 关后备箱
+<open_lid> priekšējo bagāžnieku => 前备箱打开
+<close_lid> priekšējo bagāžnieku => 前备箱关闭
+
+# ---- Spoiler, lights, HUD --------------------------------------------------------------------
+
+(pacel|pacelt|izbīdi) spoileri => 打开尾翼
+(nolaid|nolaist|iebīdi) spoileri => 关闭尾翼
+rule ambient: (ambiento|noskaņas|fona) apgaismojumu
+<on> <ambient> => 氛围灯打开
+<off> <ambient> => 氛围灯关闭
+rule light: gaismu [salonā|mašīnā]|salona (gaismu|apgaismojumu)
+<on> <light> => 打开车内灯
+<off> <light> => 关闭车内灯
+<on> (dienas gaismas|dienas gaitas (gaismas|ugunis|lukturus)) => 打开日行灯
+<off> (dienas gaismas|dienas gaitas (gaismas|ugunis|lukturus)) => 关闭日行灯
+<on> (hud|projekciju uz (stikla|vējstikla)) => 打开抬头显示
+<off> (hud|projekciju uz (stikla|vējstikla)) => 关闭抬头显示
+
+# ---- Drive mode ----------------------------------------------------------------------------
+
+rule mode: režīmu|režīms
+list drive: (eko|ekonomisko|ekonomiskais) <mode> => ECO模式 ;
+    (normālo|normālais|parasto|parastais) <mode> => 普通模式 ;
+    (sporta|sport|sportisko) <mode> => 运动模式 ;
+    (sniega|ziemas) <mode> => 雪地模式 ;
+    smilšu <mode> => 沙地模式 ;
+    dubļu <mode> => 泥地模式 ;
+    kalnu <mode> => 山地模式
+(<on>|<set>) {drive} => {drive}
+solo {drive} => {drive}

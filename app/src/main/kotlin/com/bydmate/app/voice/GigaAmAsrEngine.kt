@@ -194,9 +194,11 @@ private suspend fun FlowCollector<ContinuousAsrEvent>.emitDecoded(
     recognizer: RecognizerHandle, online: OnlineRecognizer?, segment: FloatArray, noise: NoiseGate,
 ) {
     emit(ContinuousAsrEvent.Decoding)
-    val text = online?.recognize(segment) ?: recognizer.decode(segment)
+    val said = online?.recognize(segment)
+    val text = said ?: recognizer.decode(segment)
+    val by = if (said != null) "google" else "local" + online?.lastMiss?.let { ":$it" }.orEmpty()
     noise.onSegment()
-    emit(if (text.isNotBlank()) ContinuousAsrEvent.Utterance(text) else ContinuousAsrEvent.NoText)
+    emit(if (text.isNotBlank()) ContinuousAsrEvent.Utterance(text, by) else ContinuousAsrEvent.NoText)
 }
 
 /** GigaAM v3 Russian nemo-CTC recognizer segmented by a silero VAD, for the continuous voice

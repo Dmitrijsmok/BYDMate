@@ -11,6 +11,10 @@ import com.bydmate.app.data.repository.PlaceRepository
 import com.bydmate.app.data.repository.SettingsRepository
 import com.bydmate.app.domain.battery.BatteryStateRepository
 import com.bydmate.app.domain.calculator.RangeCalculator
+import com.bydmate.app.split.AppSet
+import com.bydmate.app.split.AppSetLauncher
+import com.bydmate.app.split.AppSetStore
+import com.bydmate.app.split.fakeSplitSharedPrefs
 import com.bydmate.app.split.Pane
 import com.bydmate.app.split.SplitPair
 import com.bydmate.app.split.SplitPreferences
@@ -124,6 +128,54 @@ class AgentToolsSplitScreenTest {
             c.errorContains?.let { assertTrue("case: ${c.label}: $out", out.getString("error").contains(it)) }
             c.verifyNoManagerCall()
         }
+    }
+
+    // ─── «Пополам 1:1»: the app sets ─────────────────────────────────────────────
+
+    private val opened = mutableListOf<AppSet>()
+
+    private fun toolsWithSets(outcome: AppSetLauncher.Outcome = AppSetLauncher.Outcome.OK): AgentTools {
+        val store = AppSetStore(fakeSplitSharedPrefs(mutableMapOf())).apply {
+            upsert(AppSet("set1", "Музыка и навигация", "ru.yandex.music", "ru.yandex.yandexnavi"))
+            upsert(AppSet("set2", "Кино", "com.google.android.youtube"))
+            setSetsMode(true)
+            setSetsOn(true)
+        }
+        val launcher = mockk<AppSetLauncher> { coEvery { launch(capture(opened)) } returns outcome }
+        return tools().apply { injectAppSets(store, launcher); legacyHeadUnit = { true } }
+    }
+
+    private suspend fun AgentTools.split(args: String) = JSONObject(execute(AgentToolCall("1", "split_screen", args)))
+
+    @Test fun one_to_one_start_opens_the_saved_set() = runTest {
+        val tools = toolsWithSets()
+        for (args in listOf("""{"action":"start"}""", """{"action":"start","set":"музыка и навигация"}""",
+            """{"action":"start","set":"1"}""", """{"action":"start","narrow_app":"Музыка и навигация"}""")) {
+            assertTrue(args, tools.split(args).getBoolean("ok"))
+        }
+        assertEquals(List(4) { "set1" }, opened.map { it.id })
+        assertTrue(tools.split("""{"action":"start","set":"2"}""").getBoolean("ok"))
+        assertEquals("set2", opened.last().id)
+        coVerify(exactly = 0) { splitMgr.start(any()) }
+        coVerify(exactly = 0) { splitMgr.startLastPair() }
+    }
+
+    @Test fun one_to_one_start_with_two_apps_opens_them_side_by_side() = runTest {
+        val tools = toolsWithSets()
+        tools.split("""{"action":"start","narrow_app":"Навигатор","wide_app":"YouTube"}""")
+        tools.split("""{"action":"start","narrow_app":"Навигатор","wide_app":"YouTube","side":"right"}""")
+        assertEquals(listOf("ru.yandex.yandexnavi" to "com.google.android.youtube",
+            "com.google.android.youtube" to "ru.yandex.yandexnavi"), opened.map { it.leftPkg to it.rightPkg })
+    }
+
+    @Test fun one_to_one_failures_name_the_reason() = runTest {
+        val unknown = toolsWithSets().split("""{"action":"start","set":"погода"}""")
+        assertEquals("такого комплекта нет", unknown.getString("error"))
+        assertEquals("""["Музыка и навигация","Кино"]""", unknown.getJSONArray("sets").toString())
+        assertTrue(toolsWithSets().split("""{"action":"swap"}""").getString("error").contains("только открыть"))
+        assertTrue(opened.isEmpty())
+        assertEquals("Экран не разделился",
+            toolsWithSets(AppSetLauncher.Outcome.NOT_SPLIT).split("""{"action":"start"}""").getString("error"))
     }
 
     // mirror / swap / change / exit when Idle → "сплит не запущен", no manager call.

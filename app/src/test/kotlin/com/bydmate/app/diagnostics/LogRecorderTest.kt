@@ -3,6 +3,7 @@ package com.bydmate.app.diagnostics
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -76,12 +77,14 @@ class LogRecorderTest {
         autoStopMs: Long = 2 * 60 * 60 * 1000L,
         maxSizeBytes: Long = 50 * 1024 * 1024L,
         endSnapshot: EndSnapshotSource? = null,
+        restartDelayMs: Long = 60_000L,
         stdout: () -> InputStream = { OpenStream() },
     ): LogRecorder = LogRecorder(
         ApplicationProvider.getApplicationContext<Context>(),
         autoStopMs,
         maxSizeBytes,
         endSnapshot,
+        restartDelayMs,
     ) { args ->
         spawned += args
         val stream = if (args.size > 2) stdout() else ByteArrayInputStream(ByteArray(0))
@@ -502,6 +505,41 @@ class LogRecorderTest {
         assertEquals(startedAtMs, recorder.state.value.startedAtMs)
         assertEquals(2, file.readText().split("=== LOG RESUMED").size - 1)
 
+        recorder.stop()
+        file.delete()
+    }
+
+    @Test
+    fun `a logcat that ended by itself is started again into the same file`() = runTest {
+        val outputs = ArrayDeque(listOf<InputStream>(ByteArrayInputStream("first\n".toByteArray()), OpenStream()))
+        val recorder = recorder(restartDelayMs = 10L, stdout = { synchronized(outputs) { outputs.removeFirst() } })
+        val file = (recorder.startWithHeader() as LogRecorder.StartResult.Started).file
+
+        withContext(Dispatchers.Default) {
+            withTimeout(10_000) { while (spawned.size < 2 || !recorder.state.value.isRecording) delay(10) }
+        }
+
+        assertEquals(file.absolutePath, recorder.state.value.filePath)
+        val text = file.readText()
+        assertTrue(text, text.contains("LOG RESUMED after logcat ended"))
+        recorder.stop()
+        file.delete()
+    }
+
+    @Test
+    fun `a logcat that keeps ending at once is given up`() = runTest {
+        val recorder = recorder(restartDelayMs = 1L, stdout = { ByteArrayInputStream(ByteArray(0)) })
+        val file = (recorder.startWithHeader() as LogRecorder.StartResult.Started).file
+
+        withContext(Dispatchers.Default) {
+            withTimeout(10_000) { while (spawned.size < 5) delay(10) }
+            delay(300)
+        }
+
+        assertEquals(5, spawned.size)
+        assertFalse(recorder.state.value.isRecording)
+        assertEquals("the next service start may still resume it",
+            file.absolutePath, pendingPrefs().getString("file_path", null))
         recorder.stop()
         file.delete()
     }

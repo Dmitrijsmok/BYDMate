@@ -443,9 +443,12 @@ internal fun VoiceSettingsContent(
                 enabled = state.geminiTtsKeySet,
                 state = state, viewModel = viewModel,
             )
+            if (state.ttsSource == GeminiTtsBackend.ID && state.asrSource != AsrSource.GOOGLE) {
+                SettingHint(stringResource(R.string.settings_tts_studio_latvian_hint))
+            }
             OnlineTtsVoiceRow(
                 id = "gemini",
-                label = "Gemini",
+                label = "Gemini · OpenRouter",
                 description = stringResource(R.string.settings_tts_voice_online_gemini_desc),
                 badge = stringResource(R.string.settings_tts_voice_online_gemini_badge),
                 enabled = true,
@@ -1370,19 +1373,30 @@ internal fun SearchStatusCard(state: SettingsUiState) {
     }
 }
 
-/** API key field of an online voice. The real key lives only in SettingsRepository -- [keySet] (never
- *  the key itself) comes back from the ViewModel, so a saved key shows as a placeholder
- *  instead of being echoed into the field. */
+/** API key of an online voice: a saved one is only named as saved and can be deleted, a new one is
+ *  typed and saved by the button. The real key lives only in SettingsRepository -- [keySet] (never
+ *  the key itself) comes back from the ViewModel. [onSave] with a blank text deletes it. */
 @Composable
 private fun OnlineTtsKeyField(keySet: Boolean, onSave: (String) -> Unit) {
+    if (keySet) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                "•••• " + stringResource(R.string.settings_minimax_key_saved_placeholder),
+                color = TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f),
+            )
+            SettingActionButton(stringResource(R.string.settings_app_sets_delete), onClick = { onSave("") })
+        }
+        return
+    }
     var input by remember { mutableStateOf("") }
     OutlinedTextField(
         value = input,
-        onValueChange = { input = it; onSave(it) },
+        onValueChange = { input = it },
         label = { Text(stringResource(R.string.settings_conn_api_key_label)) },
-        placeholder = if (keySet) {
-            { Text(stringResource(R.string.settings_minimax_key_saved_placeholder), color = TextMuted) }
-        } else null,
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -1397,6 +1411,12 @@ private fun OnlineTtsKeyField(keySet: Boolean, onSave: (String) -> Unit) {
             unfocusedLabelColor = TextSecondary,
             cursorColor = PrimaryColor,
         ),
+    )
+    SettingActionButton(
+        stringResource(R.string.settings_app_sets_save),
+        onClick = { onSave(input) },
+        style = SettingButtonStyle.Primary,
+        enabled = input.isNotBlank(),
     )
 }
 

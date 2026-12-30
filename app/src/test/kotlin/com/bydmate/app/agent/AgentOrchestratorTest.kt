@@ -301,7 +301,7 @@ class AgentOrchestratorTest {
         val backend = FakeBackend(replies = ArrayDeque(listOf(
             toolCall("vehicle_control"), answer("Не получилось"))))
         val r = orchestrator(backend).ask("открой люк") as AgentResult.Answer
-        assertEquals(listOf(AgentToolOutcome("vehicle_control", false)), r.tools)
+        assertEquals(listOf(AgentToolOutcome("vehicle_control", false, "{}", "не выполнено")), r.tools)
     }
 
     @Test fun answer_without_tools_has_empty_outcomes() = runTest {
@@ -353,6 +353,64 @@ class AgentOrchestratorTest {
         val result = orchestrator(backend).ask("заряд?")
         assertTrue(result is AgentResult.Error)
         assertEquals("Модель зациклилась, попробуй переформулировать", (result as AgentResult.Error).message)
+    }
+
+    @Test
+    fun `a command that failed for the same reason in the next round ends the turn with the reason`() = runTest {
+        var executed = 0
+        coEvery { tools.execute(any()) } answers { executed++; """{"error":"нет связи с блоком"}""" }
+        val backend = FakeBackend(replies = ArrayDeque(listOf(
+            toolCall(AgentToolCall("c1", "vehicle_control", """{"command":"sunroof_open"}""")),
+            Result.success(AgentReply(null, listOf(
+                AgentToolCall("c2", "vehicle_control", """{"command":"sunshade_open"}"""),
+                AgentToolCall("c3", "vehicle_control", """{"command":"sunroof_open"}"""),
+            ))),
+            answer("ок"),
+        )))
+        val orch = orchestrator(backend)
+        val result = orch.ask("открой шторку") as AgentResult.Error
+        assertEquals("Не получилось: нет связи с блоком", result.message)
+        assertEquals(2, executed)
+        assertEquals(AgentToolOutcome("vehicle_control", false, """{"command":"sunroof_open"}""", "нет связи с блоком"),
+            result.tools.first())
+
+        orch.ask("ещё раз")
+        val answered = backend.requests.last().filterIsInstance<AgentMessage.Tool>().map { it.toolCallId }
+        assertEquals(listOf("c1", "c2", "c3"), answered)
+    }
+
+    @Test
+    fun `commands of one round all run even when they fail alike`() = runTest {
+        var executed = 0
+        coEvery { tools.execute(any()) } answers { executed++; """{"error":"не выполнено"}""" }
+        val round = (1..3).map { AgentToolCall("c$it", "vehicle_control", """{"command":"c$it"}""") }
+        val backend = FakeBackend(replies = ArrayDeque(listOf(
+            Result.success(AgentReply(null, round)), answer("Не вышло"),
+        )))
+        assertEquals("Не вышло", (orchestrator(backend).ask("закрой всё") as AgentResult.Answer).text)
+        assertEquals(3, executed)
+    }
+
+    @Test
+    fun `an empty reply after the tools is answered by how they ended`() = runTest {
+        val empty = Result.success(AgentReply(null, emptyList(), "stop"))
+        coEvery { tools.execute(any()) } returns """{"ok":true}"""
+        fun backend() = FakeBackend(replies = ArrayDeque(listOf(toolCall("vehicle_control"), empty)))
+        assertEquals("Готово", (orchestrator(backend()).ask("открой люк") as AgentResult.Answer).text)
+        assertEquals("Gatavs", (orchestrator(backend()).ask("atver lūku") as AgentResult.Answer).text)
+
+        coEvery { tools.execute(any()) } returns """{"error":"окно заблокировано"}"""
+        assertEquals("Не получилось: окно заблокировано",
+            (orchestrator(backend()).ask("открой окно") as AgentResult.Error).message)
+    }
+
+    @Test
+    fun `a live turn that takes too long asks the model no more`() = runTest {
+        coEvery { tools.execute(any()) } answers { clock += 46_000; """{"ok":true}""" }
+        val backend = FakeBackend(replies = ArrayDeque(listOf(toolCall("vehicle_control"), answer("поздно"))))
+        val result = orchestrator(backend).ask("открой люк") as AgentResult.Error
+        assertEquals("Слишком долго нет ответа, повтори команду", result.message)
+        assertEquals(1, backend.requests.size)
     }
 
     // Fix (Critical, round 1): on the abort branch the assistant tool_calls message for the

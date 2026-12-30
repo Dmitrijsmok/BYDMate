@@ -11,7 +11,7 @@ object VoicePhrase {
     private val WHITESPACE = Regex("\\s+")
 
     // Politeness and address words that never change what the driver asked for.
-    internal val FILLERS = setOf("пожалуйста", "можешь", "мне", "слушай", "эй")
+    internal val FILLERS = setOf("пожалуйста", "можешь", "мне", "слушай", "эй", "lūdzu", "ludzu")
 
     /** The key two phrases collide on: equal exactly when [isExact] holds between them. */
     fun normalize(phrase: String): String = words(phrase).joinToString(" ")
@@ -25,9 +25,14 @@ object VoicePhrase {
             .split(WHITESPACE)
             .filter { it.isNotBlank() && it !in FILLERS }
 
-    /** [phrase] is the whole of [heard], word for word after normalization. */
+    /** [phrase] is the whole of [heard], word for word after normalization. A Russian [phrase]
+     *  also matches when the recognizer wrote it in Latin letters ([RussianTranslit.fold]). */
     fun isExact(heard: String, phrase: String): Boolean {
         val words = words(phrase)
-        return words.isNotEmpty() && words == words(heard)
+        if (words.isEmpty()) return false
+        val said = words(heard)
+        if (words == said) return true
+        return RussianTranslit.hasLatin(heard) && !RussianTranslit.hasCyrillic(heard) &&
+            RussianTranslit.hasCyrillic(phrase) && words.map(RussianTranslit::fold) == said.map(RussianTranslit::fold)
     }
 }

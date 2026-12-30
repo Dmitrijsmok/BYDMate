@@ -1385,6 +1385,7 @@
     <string name="settings_asr_gigaam_delete">Usuń model</string>
     <string name="settings_asr_gigaam_download_failed">Nie udało się pobrać modelu</string>
     <string name="settings_asr_gigaam_no_space">Za mało miejsca: potrzeba %1$d MB, wolne %2$d MB</string>
+    <string name="settings_tts_studio_latvian_hint">Aby mówić po łotewsku, włącz poniżej: „Rozpoznawanie mowy” → „Łotewski i rosyjski, przez Google”.</string>
     <string name="settings_asr_source_label">Język i sposób</string>
     <string name="settings_asr_source_offline">Rosyjski, offline</string>
     <string name="settings_asr_source_google">Łotewski i rosyjski, przez Google</string>
@@ -2420,7 +2421,7 @@
     <string name="settings_split_autostart_title">Otwieraj przy starcie</string>
     <string name="settings_split_autostart_desc">Przy każdym uruchomieniu auta, przy dowolnej prędkości; gdy na ekranie jest kamera, po jej zamknięciu. Wybrany mechanizm otwiera zapisaną parę, „Po połowie 1:1” — pierwszy zestaw.</string>
     <string name="settings_section_app_sets_title">Zestawy 1:1</string>
-    <string name="settings_app_sets_howto">Głos:\n• „split” lub „włącz podział ekranu” — pierwszy zestaw na liście;\n• „split” i nazwa — wybrany zestaw. Nazwa dowolna, drobne błędy rozpoznawania są wybaczane.\n• „split” i nazwa aplikacji (lub „dodaj &lt;aplikację&gt; do splitu”) — ta aplikacja po lewej, to, co na ekranie, po prawej. Nazwa zestawu ma pierwszeństwo.\nWidżet: dotknięcie lewej części otwiera pierwszy zestaw.\nNie wybrano drugiej aplikacji: zostaje to, co jest teraz otwarte.</string>
+    <string name="settings_app_sets_howto">Głos, po rosyjsku lub łotewsku:\n• «открой» („atver”) i nazwa — wybrany zestaw. Nazwa dowolna, drobne błędy rozpoznawania są wybaczane.\n• «открой разделение экрана» (otwórz podział ekranu) — pierwszy zestaw na liście, «открой разделение экрана 2» — drugi.\n• «сплит» i nazwa aplikacji (lub «добавь &lt;aplikacja&gt; в сплит») — ta aplikacja po lewej, to, co na ekranie, po prawej. Nazwa zestawu ma pierwszeństwo.\nWidżet: dotknięcie lewej części otwiera pierwszy zestaw.\nNie wybrano drugiej aplikacji: zostaje to, co jest teraz otwarte.</string>
     <string name="settings_app_sets_add_title">Nowy zestaw</string>
     <string name="settings_app_sets_add">Dodaj</string>
     <string name="settings_app_sets_name_label">Nazwa (komenda głosowa)</string>

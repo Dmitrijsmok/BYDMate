@@ -47,8 +47,15 @@ class AppSetLauncher(
     /**
      * [NOT_SPLIT]: both apps opened, but the first one is not in the split (read back from the firmware).
      * [CAMERA]: the BYD camera stayed on screen for [CAMERA_WAIT_MS], nothing was opened.
+     * [failure] is what the driver is told; null when the set opened.
      */
-    enum class Outcome { OK, RIGHT_FAILED, LEFT_FAILED, NOT_SPLIT, CAMERA }
+    enum class Outcome(val failure: String?) {
+        OK(null),
+        RIGHT_FAILED("Не открылось второе приложение комплекта"),
+        LEFT_FAILED("Не открылось первое приложение комплекта"),
+        NOT_SPLIT("Экран не разделился"),
+        CAMERA("Камера на экране, разделение не открыто"),
+    }
 
     suspend fun launch(set: AppSet): Outcome {
         if (!cameraClosed()) {

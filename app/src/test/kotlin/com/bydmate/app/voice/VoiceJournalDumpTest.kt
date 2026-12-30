@@ -51,6 +51,16 @@ class VoiceJournalDumpTest {
         assertTrue(lines[3], lines[3].length < "  answer: Окна закрыты, всё хорошо".length)
     }
 
+    @Test fun `a tool line carries the arguments and the error, the session its recognizer`() {
+        val e = entry(VoiceJournalEntry.Route.AGENT).copy(
+            tools = listOf(AgentToolOutcome("vehicle_control", false, """{"command":"sunroof_open"}""", "нет связи")),
+            asrMs = 5300L, asrBy = "local:timeout",
+        )
+        val lines = VoiceJournalDump.lines(listOf(e), 20, 200)
+        assertTrue(lines[1], lines[1].endsWith(" asr=5300 dispatch=- by=local:timeout"))
+        assertEquals("  tools: vehicle_control {'command':'sunroof_open'}:err (нет связи)", lines[2])
+    }
+
     @Test fun `counters cover the whole journal, lines only the limit`() {
         val entries = listOf(
             entry(VoiceJournalEntry.Route.NLU),
