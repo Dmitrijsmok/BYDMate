@@ -77,7 +77,9 @@ open class SettingsRepository @Inject constructor(
         /** Optional JSON object merged into every chat-completions body of the custom connection
          *  (e.g. {"thinking": false} to switch off reasoning). Blank = nothing extra. */
         const val KEY_CUSTOM_EXTRA_JSON = "custom_llm_extra_json"
-        /** "openrouter" | "zai" | "custom"; blank = openrouter (pre-wave-J default). */
+        /** The agent's model at Google; the connection itself needs only [KEY_GEMINI_TTS_KEY]. */
+        const val KEY_GEMINI_AGENT_MODEL = "gemini_agent_model"
+        /** "openrouter" | "zai" | "custom" | "gemini"; blank = openrouter (pre-wave-J default). */
         const val KEY_AGENT_PRIMARY_CONN = "agent_primary_conn"
         /** Same values; blank = no fallback. */
         const val KEY_AGENT_FALLBACK_CONN = "agent_fallback_conn"

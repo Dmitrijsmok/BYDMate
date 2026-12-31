@@ -1215,6 +1215,27 @@
 
     <!-- Wave J: AI connections -->
     <string name="settings_ai_connections_header">Conexões de IA</string>
+    <string name="settings_gemini_key_hint">Chave: aistudio.google.com/apikey. Com ela, o reconhecimento de fala, a voz e o agente funcionam pelo Google, a menos que o agente tenha outra conexão. O Google recebe gravações das suas frases e o texto da conversa; o nível gratuito limita o número de pedidos, e o Google pode usar esses dados para melhorar seus produtos.</string>
+    <string name="settings_gemini_key_rejected">O Google não aceitou a chave. Verifique-a ou insira uma nova.</string>
+    <string name="settings_roles_header">O que é usado para quê</string>
+    <string name="settings_role_asr_title">Reconhecimento de fala</string>
+    <string name="settings_role_asr_desc">Transforma fala em texto</string>
+    <string name="settings_role_quick_title">Comandos rápidos</string>
+    <string name="settings_role_quick_desc">Janelas, climatização, conjuntos: na hora, sem modelo</string>
+    <string name="settings_role_quick_value">Dicionário do aplicativo</string>
+    <string name="settings_role_agent_desc">Tudo o que não está nos comandos rápidos</string>
+    <string name="settings_role_search_desc">Quando faltam informações ao agente</string>
+    <string name="settings_role_search_free">Exa, grátis com limite</string>
+    <string name="settings_role_voice_title">Voz</string>
+    <string name="settings_role_voice_desc">Lê as respostas em voz alta</string>
+    <string name="settings_role_off">Desligado</string>
+    <string name="settings_role_offline_voice">Offline · %1$s</string>
+    <string name="settings_role_not_downloaded">%1$s (não baixado)</string>
+    <string name="settings_role_other_google_model">Outro modelo do Google…</string>
+    <string name="settings_other_connections_title">Outras conexões</string>
+    <string name="settings_other_connections_desc">OpenRouter, z.ai, própria, Exa, modelo reserva</string>
+    <string name="settings_other_connections_show">Mostrar</string>
+    <string name="settings_other_connections_hide">Ocultar</string>
     <string name="settings_conn_custom_title">Conexão personalizada</string>
     <string name="settings_conn_configured">Configurado</string>
     <string name="settings_conn_api_key_label">Chave de API</string>
@@ -1237,16 +1258,10 @@
     <string name="settings_preset_hint_nanogpt">Assinatura de 8$ por mês, pagamento em cripto.</string>
     <string name="settings_preset_hint_deepseek" formatted="false">Pagamento por uso, 50% de desconto à noite (horário de Moscou).</string>
     <string name="settings_preset_hint_mistral">Gratuito com verificação de telefone.</string>
-    <string name="settings_models_header">Seleção de modelos</string>
-    <string name="settings_model_primary">Modelo principal</string>
     <string name="settings_model_fallback">Modelo de reserva</string>
     <string name="settings_model_none">Nenhum</string>
     <string name="settings_models_hint">O modelo de reserva entra automaticamente quando o principal não responde (após uma nova tentativa). Somente conexões configuradas são listadas.</string>
     <string name="settings_search_status_title">Busca na internet</string>
-    <string name="settings_search_source_exa">Exa</string>
-    <string name="settings_search_source_native">busca integrada da conexão</string>
-    <string name="settings_search_source_none">indisponível</string>
-    <string name="settings_search_status_hint">Sem a chave Exa, o agente usa a busca integrada da conexão atual. Se ela também não estiver disponível, o agente dirá honestamente que a busca não funciona.</string>
 
     <!-- TTS voice picker -->
     <string name="settings_tts_voice_irina">Irina</string>
@@ -1280,8 +1295,7 @@
 
     <!-- TTS: keys for online voices (Wave N) -->
     <string name="settings_tts_keys_header">Chaves para vozes online</string>
-    <string name="settings_tts_keys_openrouter_hint">A chave e o modelo vêm da seção «Integrações» → «Conexões de IA».</string>
-    <string name="settings_gemini_studio_key_hint">Chave gratuita: aistudio.google.com/apikey. O nível gratuito limita o número de pedidos, e o Google pode usar os textos das respostas para melhorar seus produtos. Com a mesma chave o agente busca na internet quando não há outra busca.</string>
+    <string name="settings_tts_keys_openrouter_hint">As chaves do Google e do OpenRouter são inseridas em «Integrações» → «Conexões de IA».</string>
     <string name="settings_minimax_provider_label">Provedor</string>
     <string name="settings_minimax_provider_official">Oficial</string>
     <string name="settings_minimax_provider_fal">fal.ai</string>
@@ -1404,7 +1418,7 @@
     <string name="settings_asr_source_label">Idioma e método</string>
     <string name="settings_asr_source_offline">Russo, offline</string>
     <string name="settings_asr_source_google">Letão e russo, via Google</string>
-    <string name="settings_asr_source_no_key">Primeiro insira a chave “Gemini · AI Studio” na seção de chaves acima.</string>
+    <string name="settings_asr_source_no_key">Primeiro insira a chave do Google em «Integrações» → «Conexões de IA».</string>
     <string name="settings_asr_source_hint">Com o Google, a gravação de cada frase dita enquanto o agente escuta vai para os servidores do Google com a sua chave. O agente responde no idioma da pergunta. O Google considera o letão experimental, pode haver erros. Para respostas em letão escolha a voz “Gemini · AI Studio”: as vozes locais só leem russo. Se o Google não responder, o GigaAM decodifica a frase, só em russo.</string>
     <string name="asr_online_failed_quota">Reconhecimento via Google: o limite de pedidos foi atingido. Por enquanto só entendo russo.</string>
     <string name="asr_online_failed_key">Reconhecimento via Google: a chave não foi aceita. Por enquanto só entendo russo.</string>
@@ -1451,7 +1465,7 @@
     <!-- Voice AI agent -->
     <string name="agent_enable_title">Agente de IA por voz</string>
     <string name="agent_enable_desc">Responde com as próprias palavras a perguntas e comandos complexos. Precisa de uma chave: defina-a na seção «Integrações».</string>
-    <string name="agent_model_shared_caption">A chave OpenRouter e o modelo do agente são configurados na seção Integrações</string>
+    <string name="agent_model_shared_caption">A chave e o modelo do agente são configurados na seção «Integrações».</string>
     <string name="agent_chat_open">Chat com o agente (depuração)</string>
     <string name="agent_test_model_button">Testar modelo</string>
     <string name="agent_test_model_running">Testando o modelo…</string>

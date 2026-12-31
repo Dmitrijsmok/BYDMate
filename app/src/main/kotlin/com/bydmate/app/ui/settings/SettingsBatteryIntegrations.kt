@@ -263,7 +263,14 @@ internal fun IntegrationsSection(state: SettingsUiState, viewModel: SettingsView
     }
 
     SectionHeader(text = stringResource(R.string.settings_ai_connections_header))
+    GoogleKeyCard(state, viewModel)
+    AiRolesCard(state, viewModel)
+    OtherConnectionsSection { OtherConnections(state, viewModel) }
+}
 
+/** Everything the agent can run on besides Google: folded away, since one Google key is enough. */
+@Composable
+private fun OtherConnections(state: SettingsUiState, viewModel: SettingsViewModel) {
     ConnectionCard(
         title = "OpenRouter",
         configured = state.openRouterConfigured,
@@ -395,8 +402,7 @@ internal fun IntegrationsSection(state: SettingsUiState, viewModel: SettingsView
         )
     }
 
-    ModelSelectionCard(state, viewModel)
-    SearchStatusCard(state)
+    FallbackModelCard(state, viewModel)
 
     SectionHeader(text = stringResource(R.string.settings_exa_section_header))
     Card(

@@ -189,7 +189,8 @@ class AppSetStoreTest {
         }
         listOf("открой разделение экрана 2", "открой разделение экрана два", "открой разделение экрана номер два",
             "открой второе разделение экрана", "открой комплект 2", "сплит два", "atver ekrāna sadalīšanu 2",
-            "atver otro komplektu", "atvēra ekrāna sadalīšanu divi", "atver otrā ekrāna sadalīšanu",
+            "atver otro komplektu", "atvēra ekrāna sadalīšanu divi", "ieslēgt ekrāna sadalīšanu divi",
+            "Ieslēdz ekrāna sadalīšanu divi", "palaidiet ekrāna sadalīšanu 2", "atver otrā ekrāna sadalīšanu",
             "открой второго разделения экрана").forEach {
             assertEquals(it, "set2", s.resolve(it)?.id)
         }

@@ -1244,7 +1244,7 @@
     <string name="settings_asr_source_label">Language and method</string>
     <string name="settings_asr_source_offline">Russian, offline</string>
     <string name="settings_asr_source_google">Latvian and Russian, via Google</string>
-    <string name="settings_asr_source_no_key">First enter the “Gemini · AI Studio” key in the keys section above.</string>
+    <string name="settings_asr_source_no_key">First enter the Google key in Integrations → AI connections.</string>
     <string name="settings_asr_source_hint">With Google, the recording of every phrase said while the agent listens goes to Google servers with your key. The agent answers in the language of the question. Google calls its Latvian experimental, so expect mistakes. For spoken Latvian answers choose the “Gemini · AI Studio” voice: the local voices read Russian only. When Google does not answer, GigaAM decodes the phrase, in Russian only.</string>
     <string name="asr_online_failed_quota">Google recognition: the request limit is used up. Only Russian is understood for now.</string>
     <string name="asr_online_failed_key">Google recognition: the key was rejected. Only Russian is understood for now.</string>
@@ -1325,8 +1325,7 @@
 
     <!-- TTS: keys for online voices (Wave N) -->
     <string name="settings_tts_keys_header">Keys for online voices</string>
-    <string name="settings_tts_keys_openrouter_hint">The key and model are taken from Integrations → AI connections.</string>
-    <string name="settings_gemini_studio_key_hint">Free key: aistudio.google.com/apikey. The free tier limits the number of requests, and Google may use the reply texts to improve its products. The agent also searches the internet with this key when it has no other search.</string>
+    <string name="settings_tts_keys_openrouter_hint">The Google and OpenRouter keys are entered in Integrations → AI connections.</string>
     <string name="settings_minimax_provider_label">Provider</string>
     <string name="settings_minimax_provider_official">Official</string>
     <string name="settings_minimax_provider_fal">fal.ai</string>
@@ -1374,7 +1373,7 @@
     <!-- Voice agent (Phase 1) -->
     <string name="agent_enable_title">Voice AI agent</string>
     <string name="agent_enable_desc">Answers complex questions and commands in its own words. Needs a key: set it in Integrations.</string>
-    <string name="agent_model_shared_caption">The OpenRouter key and model for the agent are configured in Integrations</string>
+    <string name="agent_model_shared_caption">The key and model of the agent are configured in Integrations.</string>
     <string name="agent_chat_open">Agent chat (debug)</string>
     <string name="agent_test_model_button">Test model</string>
     <string name="agent_test_model_running">Testing model...</string>
@@ -1388,6 +1387,27 @@
 
     <!-- Wave J: AI connections -->
     <string name="settings_ai_connections_header">AI connections</string>
+    <string name="settings_gemini_key_hint">Key: aistudio.google.com/apikey. With it speech recognition, the voice and the agent work through Google, unless the agent has another connection. Google receives recordings of your phrases and the text of the conversation; the free tier limits the number of requests, and Google may use this data to improve its products.</string>
+    <string name="settings_gemini_key_rejected">Google did not accept the key. Check it or enter a new one.</string>
+    <string name="settings_roles_header">What is used for what</string>
+    <string name="settings_role_asr_title">Speech recognition</string>
+    <string name="settings_role_asr_desc">Turns speech into text</string>
+    <string name="settings_role_quick_title">Quick commands</string>
+    <string name="settings_role_quick_desc">Windows, climate, app sets: at once, without a model</string>
+    <string name="settings_role_quick_value">App dictionary</string>
+    <string name="settings_role_agent_desc">Everything the quick commands do not cover</string>
+    <string name="settings_role_search_desc">When the agent lacks information</string>
+    <string name="settings_role_search_free">Exa, free with a limit</string>
+    <string name="settings_role_voice_title">Voice</string>
+    <string name="settings_role_voice_desc">Speaks the replies</string>
+    <string name="settings_role_off">Off</string>
+    <string name="settings_role_offline_voice">Offline · %1$s</string>
+    <string name="settings_role_not_downloaded">%1$s (not downloaded)</string>
+    <string name="settings_role_other_google_model">Another Google model…</string>
+    <string name="settings_other_connections_title">Other connections</string>
+    <string name="settings_other_connections_desc">OpenRouter, z.ai, custom, Exa, fallback model</string>
+    <string name="settings_other_connections_show">Show</string>
+    <string name="settings_other_connections_hide">Hide</string>
     <string name="settings_conn_custom_title">Custom connection</string>
     <string name="settings_conn_configured">Configured</string>
     <string name="settings_conn_api_key_label">API key</string>
@@ -1410,16 +1430,10 @@
     <string name="settings_preset_hint_nanogpt">8$ monthly subscription, paid in crypto.</string>
     <string name="settings_preset_hint_deepseek" formatted="false">Pay as you go, 50% off at night (Moscow time).</string>
     <string name="settings_preset_hint_mistral">Free with phone verification.</string>
-    <string name="settings_models_header">Model selection</string>
-    <string name="settings_model_primary">Primary model</string>
     <string name="settings_model_fallback">Fallback model</string>
     <string name="settings_model_none">None</string>
     <string name="settings_models_hint">The fallback model kicks in automatically when the primary does not respond (after one retry). Only configured connections are listed.</string>
     <string name="settings_search_status_title">Web search</string>
-    <string name="settings_search_source_exa">Exa</string>
-    <string name="settings_search_source_native">connection built-in search</string>
-    <string name="settings_search_source_none">unavailable</string>
-    <string name="settings_search_status_hint">Without an Exa key the agent uses the current connection\'s built-in search. If that is unavailable too, the agent will honestly say search is not working.</string>
     <string name="settings_section_service_title">Service &amp; Data</string>
     <string name="settings_battery_capacity_desc">Used to estimate range and cost</string>
     <string name="settings_tariff_trip_desc">Which tariff to use for trip costs</string>

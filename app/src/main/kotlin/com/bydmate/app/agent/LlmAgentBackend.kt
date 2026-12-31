@@ -15,7 +15,7 @@ class LlmError(val userMessage: String, cause: Throwable? = null) : Exception(us
 
 /**
  * OpenAI-compatible [AgentBackend] over configurable connections (OpenRouter / z.ai /
- * custom). The primary connection is retried once on transient failures (timeout, 429,
+ * custom / Google Gemini). The primary connection is retried once on transient failures (timeout, 429,
  * 5xx); any remaining failure hands over to the fallback connection when one is set.
  * Both extra attempts are budgeted from the start of the turn ([RETRY_BUDGET_MS] /
  * [FALLBACK_BUDGET_MS]): an attempt that already burned its call timeout means a dead
@@ -57,14 +57,14 @@ class LlmAgentBackend @Inject constructor(
             // the breakpoint creates the cache synchronously inside the request (+1.3 s to the
             // first token, measured 2026-09-25), the cache lives 5 minutes from that write, and a
             // read saves only ~60 ms over no cache at all, so every turn after a pause paid the write.
-            val wire = toWire(messages, cacheStaticPrefix = cachesStaticPrefix(conn))
+            val wire = wireFor(conn, messages, cacheStaticPrefix = cachesStaticPrefix(conn))
             val first = call(conn, wire, tools, guarded, withExtras = true)
             if (first.isSuccess || forwarded || !rejectedExtras(conn, first, guarded != null)) return first
             Log.w(TAG, "provider ${conn.id} rejected request extras (HTTP 400), retrying plain")
             // The plain retry drops cache_control too: it lives inside the message content, not
             // in the extras, so a model that rejects the breakpoint would fail the retry with
             // the identical body and the agent would go silent instead of losing caching only.
-            return call(conn, toWire(messages), tools, guarded, withExtras = false)
+            return call(conn, wireFor(conn, messages), tools, guarded, withExtras = false)
         }
 
         // HTTP 200 with no text and no tool calls is an upstream hiccup (seen on OpenRouter/Gemini
@@ -134,7 +134,7 @@ class LlmAgentBackend @Inject constructor(
 
     private fun rejectedExtras(conn: LlmConnection, result: Result<AgentReply>, streaming: Boolean): Boolean {
         val e = result.exceptionOrNull()
-        return e is LlmHttpException && e.code == 400 && providerExtras(conn, streaming) != null
+        return e is LlmHttpException && e.code == 400 && !e.keyRejected && providerExtras(conn, streaming) != null
     }
 
     private fun isTransient(e: Throwable?): Boolean = when {
@@ -144,8 +144,13 @@ class LlmAgentBackend @Inject constructor(
     }
 
     // Not an HTTP error (network, malformed body) maps to code 0 and lands in the generic text.
-    private fun userMessage(e: Throwable?): String = when ((e as? LlmHttpException)?.code ?: 0) {
-        401, 403 -> "Ключ подключения не подходит, проверь настройки"
+    private fun userMessage(e: Throwable?): String {
+        val http = e as? LlmHttpException
+        return if (http?.keyRejected == true) KEY_REJECTED_TEXT else statusMessage(http?.code ?: 0)
+    }
+
+    private fun statusMessage(code: Int): String = when (code) {
+        401, 403 -> KEY_REJECTED_TEXT
         429 -> "Лимит запросов исчерпан, попробуй позже"
         in 500..Int.MAX_VALUE -> "Сервер модели недоступен, попробуй позже"
         402 -> "У провайдера модели закончились средства: пополни баланс или лимит ключа"
@@ -156,6 +161,7 @@ class LlmAgentBackend @Inject constructor(
 
     companion object {
         private const val TAG = "LlmAgentBackend"
+        private const val KEY_REJECTED_TEXT = "Ключ подключения не подходит, проверь настройки"
         /** A retry only pays off while the turn is still young; past this the network is the
          *  problem, not the request. */
         internal const val RETRY_BUDGET_MS = 10_000L
@@ -183,8 +189,20 @@ class LlmAgentBackend @Inject constructor(
             LlmConnectionResolver.ID_CUSTOM -> parseExtraJson(conn.extraJson).also {
                 if (it == null && conn.extraJson.isNotBlank()) Log.w(TAG, "custom extra params ignored: not a JSON object")
             }
+            LlmConnectionResolver.ID_GEMINI -> geminiExtras(conn.model)
             else -> null
         }
+
+        /** As little thinking as the model allows ("none" is refused by everything after 2.5). The
+         *  thoughts count towards max_tokens, so the answer gets more room than elsewhere. */
+        private fun geminiExtras(model: String): JSONObject {
+            val lowIsLeast = model.startsWith("gemini-4") || "-pro" in model
+            return JSONObject()
+                .put("reasoning_effort", if (lowIsLeast) "low" else "minimal")
+                .put("max_tokens", GEMINI_MAX_TOKENS)
+        }
+
+        private const val GEMINI_MAX_TOKENS = 4096
 
         /** User-typed extra request fields; anything but a JSON object is ignored (the field is
          *  edited by hand, so a half-typed value must not break the turn). */
@@ -208,6 +226,30 @@ class LlmAgentBackend @Inject constructor(
             conn.id == LlmConnectionResolver.ID_OPENROUTER && !conn.model.startsWith(GEMINI_MODEL_PREFIX)
 
         private const val GEMINI_MODEL_PREFIX = "google/gemini"
+
+        /** [toWire] plus what the provider of [conn] wants on top: Gemini refuses a history whose tool
+         *  calls lost their signature, nobody else knows the field. */
+        internal fun wireFor(
+            conn: LlmConnection,
+            messages: List<AgentMessage>,
+            cacheStaticPrefix: Boolean = false,
+        ): JSONArray {
+            val wire = toWire(messages, cacheStaticPrefix)
+            if (conn.id != LlmConnectionResolver.ID_GEMINI) return wire
+            messages.forEachIndexed { m, message ->
+                (message as? AgentMessage.Assistant)?.toolCalls?.forEachIndexed { c, call ->
+                    // Of parallel calls only the first one is signed.
+                    val signature = call.extraContent ?: UNSIGNED_CALL.takeIf { c == 0 } ?: return@forEachIndexed
+                    wire.getJSONObject(m).getJSONArray("tool_calls").getJSONObject(c)
+                        .put("extra_content", JSONObject(signature))
+                }
+            }
+            return wire
+        }
+
+        /** Google's own stand-in for a call another model made, e.g. when Gemini is the fallback. */
+        private const val UNSIGNED_CALL =
+            """{"google":{"thought_signature":"skip_thought_signature_validator"}}"""
 
         /**
          * OpenRouter wire encoding of the message history. With [cacheStaticPrefix] the FIRST
@@ -276,6 +318,7 @@ class LlmAgentBackend @Inject constructor(
                         id = tc.optString("id", "call_$i"),
                         name = fn.getString("name"),
                         arguments = fn.optString("arguments", "{}"),
+                        extraContent = tc.optJSONObject("extra_content")?.toString(),
                     )
                 }
             }

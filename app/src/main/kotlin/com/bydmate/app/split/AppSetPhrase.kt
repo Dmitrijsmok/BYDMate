@@ -29,7 +29,7 @@ internal sealed interface AppSetPhrase {
 
         private val VERBS = folded(
             "включи", "включить", "открой", "открыть", "откройте", "запусти", "запустить",
-            "atver", "atvērt", "atveriet", "ieslēdz", "palaid", "palaist",
+            "atver", "atvērt", "atveriet", "ieslēdz", "ieslēgt", "ieslēdziet", "palaid", "palaist", "palaidiet",
             "atvēra", // what Google writes down for «atver» (on-car, 2026-12-31)
         ).flatten().toSet()
 

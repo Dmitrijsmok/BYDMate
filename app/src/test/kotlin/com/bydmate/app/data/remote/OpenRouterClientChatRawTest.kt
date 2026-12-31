@@ -103,4 +103,14 @@ class OpenRouterClientChatRawTest {
         assertTrue(e is LlmHttpException)
         assertEquals(429, (e as LlmHttpException).code)
     }
+
+    @Test
+    fun `a wrong Google key is told apart from a malformed request`() = runTest {
+        suspend fun failure(body: String): LlmHttpException {
+            server.enqueue(MockResponse().setResponseCode(400).setBody(body))
+            return client.chatRaw("http://unused", "k", "m", JSONArray(), null).exceptionOrNull() as LlmHttpException
+        }
+        assertTrue(failure("""[{"error":{"code":400,"message":"Please pass a valid API key"}}]""").keyRejected)
+        assertTrue(!failure("""{"error":{"code":400,"message":"Unknown name \"foo\""}}""").keyRejected)
+    }
 }

@@ -1355,7 +1355,7 @@
     <string name="settings_asr_source_label">语言和方式</string>
     <string name="settings_asr_source_offline">俄语，离线</string>
     <string name="settings_asr_source_google">拉脱维亚语和俄语，通过 Google</string>
-    <string name="settings_asr_source_no_key">请先在上方的密钥部分输入“Gemini · AI Studio”密钥。</string>
+    <string name="settings_asr_source_no_key">请先在「集成」→「AI 连接」中输入 Google 密钥。</string>
     <string name="settings_asr_source_hint">使用 Google 时，智能体聆听期间的每句话录音都会用您的密钥发送到 Google 服务器。智能体用提问的语言回答。Google 将拉脱维亚语标为实验性支持，可能会出错。需要拉脱维亚语语音回答时，请选择“Gemini · AI Studio”语音：本地语音只能读俄语。Google 没有响应时，由 GigaAM 识别，仅限俄语。</string>
     <string name="asr_online_failed_quota">Google 识别：请求次数已用完。暂时只能听懂俄语。</string>
     <string name="asr_online_failed_key">Google 识别：密钥未被接受。暂时只能听懂俄语。</string>
@@ -1436,8 +1436,7 @@
 
     <!-- TTS: keys for online voices (Wave N) -->
     <string name="settings_tts_keys_header">在线语音密钥</string>
-    <string name="settings_tts_keys_openrouter_hint">密钥和模型取自「集成」→「AI 连接」。</string>
-    <string name="settings_gemini_studio_key_hint">免费密钥：aistudio.google.com/apikey。免费层级有请求次数限制，且 Google 可能会将回复文本用于改进其产品。没有其他搜索方式时，智能体也会用此密钥进行网络搜索。</string>
+    <string name="settings_tts_keys_openrouter_hint">Google 和 OpenRouter 密钥在「集成」→「AI 连接」中输入。</string>
     <string name="settings_minimax_provider_label">提供方</string>
     <string name="settings_minimax_provider_official">官方</string>
     <string name="settings_minimax_provider_fal">fal.ai</string>
@@ -1485,7 +1484,7 @@
     <!-- Voice agent (Phase 1) -->
     <string name="agent_enable_title">语音AI助手</string>
     <string name="agent_enable_desc">用自己的话回答复杂问题和指令。需要密钥：请在「集成」中设置。</string>
-    <string name="agent_model_shared_caption">智能体的 OpenRouter 密钥和模型在"集成"页中配置</string>
+    <string name="agent_model_shared_caption">智能体的密钥和模型在「集成」中配置。</string>
     <string name="agent_chat_open">智能体聊天（调试）</string>
     <string name="agent_test_model_button">测试模型</string>
     <string name="agent_test_model_running">正在测试模型...</string>
@@ -1499,6 +1498,27 @@
 
     <!-- Wave J: AI connections -->
     <string name="settings_ai_connections_header">AI 连接</string>
+    <string name="settings_gemini_key_hint">密钥：aistudio.google.com/apikey。填写后，语音识别、语音播报和智能体（未配置其他连接时）都通过 Google 工作。Google 会收到您的语音录音和对话文本；免费层级有请求次数限制，且 Google 可能会将这些数据用于改进其产品。</string>
+    <string name="settings_gemini_key_rejected">Google 未接受该密钥。请检查或输入新密钥。</string>
+    <string name="settings_roles_header">各功能使用的服务</string>
+    <string name="settings_role_asr_title">语音识别</string>
+    <string name="settings_role_asr_desc">将语音转换为文字</string>
+    <string name="settings_role_quick_title">快捷指令</string>
+    <string name="settings_role_quick_desc">车窗、空调、应用组合：立即执行，无需模型</string>
+    <string name="settings_role_quick_value">应用内词典</string>
+    <string name="settings_role_agent_desc">快捷指令之外的一切</string>
+    <string name="settings_role_search_desc">当智能体缺少信息时</string>
+    <string name="settings_role_search_free">Exa，免费但有额度限制</string>
+    <string name="settings_role_voice_title">语音播报</string>
+    <string name="settings_role_voice_desc">朗读回复</string>
+    <string name="settings_role_off">已关闭</string>
+    <string name="settings_role_offline_voice">离线 · %1$s</string>
+    <string name="settings_role_not_downloaded">%1$s（未下载）</string>
+    <string name="settings_role_other_google_model">其他 Google 模型…</string>
+    <string name="settings_other_connections_title">其他连接</string>
+    <string name="settings_other_connections_desc">OpenRouter、z.ai、自定义、Exa、备用模型</string>
+    <string name="settings_other_connections_show">显示</string>
+    <string name="settings_other_connections_hide">隐藏</string>
     <string name="settings_conn_custom_title">自定义连接</string>
     <string name="settings_conn_configured">已配置</string>
     <string name="settings_conn_api_key_label">API 密钥</string>
@@ -1521,16 +1541,10 @@
     <string name="settings_preset_hint_nanogpt">每月 8$ 订阅，加密货币支付。</string>
     <string name="settings_preset_hint_deepseek">按量付费，莫斯科时间夜间五折。</string>
     <string name="settings_preset_hint_mistral">免费，需手机验证。</string>
-    <string name="settings_models_header">模型选择</string>
-    <string name="settings_model_primary">主模型</string>
     <string name="settings_model_fallback">备用模型</string>
     <string name="settings_model_none">无</string>
     <string name="settings_models_hint">主模型无响应时（重试一次后）会自动切换到备用模型。列表中仅显示已配置的连接。</string>
     <string name="settings_search_status_title">网络搜索</string>
-    <string name="settings_search_source_exa">Exa</string>
-    <string name="settings_search_source_native">连接自带搜索</string>
-    <string name="settings_search_source_none">不可用</string>
-    <string name="settings_search_status_hint">未配置 Exa 密钥时，代理使用当前连接的自带搜索。如果它也不可用，代理会如实告知搜索无法使用。</string>
     <string name="settings_section_service_title">服务与数据</string>
     <string name="settings_battery_capacity_desc">用于估算续航里程和费用</string>
     <string name="settings_tariff_trip_desc">行程费用使用哪种电价计算</string>

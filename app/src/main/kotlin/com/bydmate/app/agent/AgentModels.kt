@@ -1,7 +1,13 @@
 package com.bydmate.app.agent
 
 /** One tool invocation requested by the model. [arguments] is the raw JSON string. */
-data class AgentToolCall(val id: String, val name: String, val arguments: String)
+data class AgentToolCall(
+    val id: String,
+    val name: String,
+    val arguments: String,
+    /** Raw "extra_content" of the call: Gemini signs its calls there and refuses a history without it. */
+    val extraContent: String? = null,
+)
 
 /** Chat message in OpenRouter wire vocabulary. */
 sealed interface AgentMessage {

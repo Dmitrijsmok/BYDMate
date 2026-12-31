@@ -121,4 +121,36 @@ class LlmConnectionResolverTest {
         stub(SettingsRepository.KEY_ZAI_API_KEY to "zk")
         assertEquals(listOf(LlmConnectionResolver.ID_ZAI), resolver.configured().map { it.id })
     }
+
+    @Test
+    fun `gemini needs only the Google key and has a default model`() = runTest {
+        stub(SettingsRepository.KEY_GEMINI_TTS_KEY to " gk ")
+        val c = resolver.primary()!!
+        assertEquals(LlmConnectionResolver.ID_GEMINI, c.id)
+        assertEquals("gk", c.apiKey)
+        assertEquals("gemini-3.5-flash-lite", c.model)
+        assertEquals("https://generativelanguage.googleapis.com/v1beta/openai", c.baseUrl)
+    }
+
+    @Test
+    fun `a Google key entered for the voice does not take the agent over`() = runTest {
+        stub(
+            SettingsRepository.KEY_GEMINI_TTS_KEY to "gk",
+            SettingsRepository.KEY_CUSTOM_BASE_URL to "https://integrate.api.nvidia.com/v1",
+            SettingsRepository.KEY_CUSTOM_API_KEY to "nk",
+            SettingsRepository.KEY_CUSTOM_MODEL to "m",
+        )
+        assertEquals(LlmConnectionResolver.ID_CUSTOM, resolver.primary()!!.id)
+    }
+
+    @Test
+    fun `chosen gemini answers with the chosen model`() = runTest {
+        stub(
+            SettingsRepository.KEY_GEMINI_TTS_KEY to "gk",
+            SettingsRepository.KEY_GEMINI_AGENT_MODEL to "gemini-3.8-flash",
+            SettingsRepository.KEY_ZAI_API_KEY to "zk",
+            SettingsRepository.KEY_AGENT_PRIMARY_CONN to "gemini",
+        )
+        assertEquals("gemini-3.8-flash", resolver.primary()!!.model)
+    }
 }

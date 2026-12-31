@@ -419,7 +419,10 @@ class AgentToolsLaunchTest {
         val t = tools().apply { launcherAppsProvider = { launcherFixture } }
         val out = JSONObject(t.execute(AgentToolCall("1", "launch_app", """{"name":"калькулятор"}""")))
         assertFalse(out.has("ok"))
-        assertTrue(out.getString("error").contains("приложение не найдено"))
+        assertEquals("приложение не найдено: калькулятор", out.getString("error"))
+        // The names there are, so the model can pick the one that was meant.
+        assertEquals(launcherFixture.map { it.first }.distinct().sorted(),
+            out.getJSONArray("installed").let { a -> (0 until a.length()).map(a::getString) })
         coVerify(exactly = 0) { dispatcher.dispatch(any(), any()) }
     }
 

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +26,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -59,6 +62,7 @@ import com.bydmate.app.ui.theme.AccentOrange
 import com.bydmate.app.ui.theme.CardBorder
 import com.bydmate.app.ui.theme.CardSurfaceElevated
 import com.bydmate.app.ui.theme.NavyDark
+import com.bydmate.app.ui.theme.ScaledDialogContent
 import com.bydmate.app.ui.theme.TextMuted
 import com.bydmate.app.ui.theme.TextPrimary
 import com.bydmate.app.ui.theme.TextSecondary
@@ -219,6 +223,51 @@ fun SettingActionRow(
             Spacer(modifier = Modifier.width(8.dp))
         }
         SettingRowButton(buttonLabel, onClick, style, enabled)
+    }
+}
+
+/** One entry of a [SettingMenuRow]. */
+class SettingMenuOption(val label: String, val onSelect: () -> Unit)
+
+/** Row whose value is the button that changes it: a tap opens the list of [options]. */
+@Composable
+fun SettingMenuRow(title: String, description: String, value: String, options: List<SettingMenuOption>) {
+    var expanded by remember { mutableStateOf(false) }
+    SettingValueSlot(title, description) {
+        Box(modifier = Modifier.widthIn(max = 380.dp)) {
+            SettingRowButton("$value  \u25BE", { expanded = true }, SettingButtonStyle.Secondary, enabled = true)
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                ScaledDialogContent {
+                    options.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option.label) },
+                            onClick = { expanded = false; option.onSelect() },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The same row for a value the driver cannot change. */
+@Composable
+fun SettingValueRow(title: String, description: String, value: String) = SettingValueSlot(title, description) {
+    Text(value, color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(end = 24.dp))
+}
+
+@Composable
+private fun SettingValueSlot(title: String, description: String, value: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RowLabel(title, description, enabled = true, Modifier.weight(1f))
+        Spacer(modifier = Modifier.width(8.dp))
+        value()
     }
 }
 
