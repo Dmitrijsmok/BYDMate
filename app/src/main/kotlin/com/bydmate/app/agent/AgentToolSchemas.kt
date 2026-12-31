@@ -8,6 +8,35 @@ import com.bydmate.app.ui.automation.TRIGGER_PARAMS
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** split_screen while the app sets are the split in use: only what works then, and the sets by
+ *  number and name, so the model can tell which one the driver means. */
+private fun appSetTool(names: List<String>): JSONObject = tool(
+    "split_screen",
+    "Разделённый экран: открыть два приложения рядом. Сохранённые комплекты водителя: " +
+        names.mapIndexed { i, name -> "${i + 1} = «$name»" }.joinToString(", ") + ". " +
+        "Водитель называет комплект номером («второй», «divi»), названием в любой форме и на любом языке " +
+        "или приложениями из него: выбери подходящий и передай в set. Назвал номер - бери комплект с этим " +
+        "номером. Не назвал ничего - первый. Просит два приложения, которых ни в одном комплекте нет, - " +
+        "передай их в narrow_app и wide_app без set. В ответе opened - что открылось, назови его. " +
+        "Закрыть или поменять панели так нельзя.",
+    JSONObject()
+        .put("action", JSONObject().put("type", "string").put("enum", JSONArray(listOf("start"))))
+        .put("set", JSONObject().put("type", "string").put("enum", JSONArray(names))
+            .put("description", "Название комплекта из списка"))
+        .put("narrow_app", JSONObject().put("type", "string").put("description", "Приложение слева"))
+        .put("wide_app", JSONObject().put("type", "string").put("description", "Приложение справа")),
+    listOf("action"),
+)
+
+/** These schemas with split_screen replaced by [appSetTool]; [names] = the saved app sets in list
+ *  order while they are the split in use, empty otherwise. */
+internal fun JSONArray.withAppSets(names: List<String>): JSONArray = apply {
+    if (names.isEmpty()) return@apply
+    for (i in 0 until length()) {
+        if (getJSONObject(i).getJSONObject("function").getString("name") == "split_screen") put(i, appSetTool(names))
+    }
+}
+
 internal suspend fun agentToolSchemas(
     includeAutomationTools: Boolean,
     enabledRuleNames: suspend () -> List<String>,
@@ -444,7 +473,7 @@ internal suspend fun agentToolSchemas(
             .put("set", JSONObject().put("type", "string")
                 .put("description", "Для action=start при способе «Пополам 1:1»: название или номер " +
                     "сохранённого комплекта. Если в просьбе есть номер («второе», «divi») или название, " +
-                    "передай его обязательно; без set и без приложений откроется первый комплект. " +
+                    "передай его обязательно; если их нет, передай 1. " +
                     "В ответе opened — что открылось, назови его"))
             .put("side", JSONObject().put("type", "string")
                 .put("enum", JSONArray(listOf("left", "right")))

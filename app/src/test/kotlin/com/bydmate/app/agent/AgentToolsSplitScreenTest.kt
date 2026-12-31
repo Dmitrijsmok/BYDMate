@@ -25,6 +25,8 @@ import com.bydmate.app.split.SplitStartResult
 import com.bydmate.app.voice.VoiceGate
 import com.bydmate.app.data.local.entity.ActionDef
 import com.bydmate.app.data.local.entity.RuleEntity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -149,17 +151,58 @@ class AgentToolsSplitScreenTest {
 
     @Test fun one_to_one_start_opens_the_saved_set() = runTest {
         val tools = toolsWithSets()
-        for (args in listOf("""{"action":"start"}""", """{"action":"start","set":"музыка и навигация"}""",
+        for (args in listOf("""{"action":"start","set":"музыка и навигация"}""",
             """{"action":"start","set":"1"}""", """{"action":"start","narrow_app":"Музыка и навигация"}""")) {
             assertTrue(args, tools.split(args).getBoolean("ok"))
         }
-        assertEquals(List(4) { "set1" }, opened.map { it.id })
-        assertEquals("Музыка и навигация", tools.split("""{"action":"start"}""").getString("opened"))
+        assertEquals(List(3) { "set1" }, opened.map { it.id })
+        assertEquals("Музыка и навигация", tools.split("""{"action":"start","set":"1"}""").getString("opened"))
         assertEquals("set1", opened.removeAt(opened.lastIndex).id)
         assertEquals("Кино", tools.split("""{"action":"start","set":"2"}""").getString("opened"))
         assertEquals("set2", opened.last().id)
         coVerify(exactly = 0) { splitMgr.start(any()) }
         coVerify(exactly = 0) { splitMgr.startLastPair() }
+    }
+
+    private suspend fun AgentTools.splitSchema(): JSONObject = schemas().let { all ->
+        (0 until all.length()).map { all.getJSONObject(it).getJSONObject("function") }
+            .single { it.getString("name") == "split_screen" }
+    }
+
+    @Test fun the_model_sees_the_saved_sets_only_while_they_are_the_split() = runTest {
+        coEvery { ruleDao.getEnabled() } returns emptyList()
+        every { ruleDao.getAll() } returns MutableStateFlow(emptyList())
+        val tools = toolsWithSets().apply { ruleWatchScope = CoroutineScope(Dispatchers.Unconfined) }
+        val schema = tools.splitSchema()
+        assertTrue(schema.getString("description").contains("1 = «Музыка и навигация», 2 = «Кино»"))
+        val set = schema.getJSONObject("parameters").getJSONObject("properties").getJSONObject("set")
+        val names = set.getJSONArray("enum")
+        assertEquals("""["Музыка и навигация","Кино"]""", names.toString())
+        for (i in 0 until names.length()) {
+            tools.split(JSONObject().put("action", "start").put("set", names.getString(i)).toString())
+        }
+        assertEquals(listOf("set1", "set2"), opened.map { it.id })
+        tools.legacyHeadUnit = { false }
+        assertTrue(tools.splitSchema().getString("description").contains("mirror"))
+    }
+
+    // On-car, 2026-12-31: «ieslēgt ekrāna sadalīšanu divi» came as a bare start and opened the first set.
+    @Test fun one_to_one_start_that_names_no_set_asks_which_one() = runTest {
+        val out = toolsWithSets().split("""{"action":"start"}""")
+        assertTrue(out.getString("error").contains("не указан комплект"))
+        assertEquals("""["1: Музыка и навигация","2: Кино"]""", out.getJSONArray("sets").toString())
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test fun one_to_one_start_that_names_no_set_opens_the_only_one() = runTest {
+        val store = AppSetStore(fakeSplitSharedPrefs(mutableMapOf())).apply {
+            upsert(AppSet("set1", "Кино", "com.google.android.youtube"))
+            setSetsMode(true)
+            setSetsOn(true)
+        }
+        val launcher = mockk<AppSetLauncher> { coEvery { launch(capture(opened)) } returns AppSetLauncher.Outcome.OK }
+        val tools = tools().apply { injectAppSets(store, launcher); legacyHeadUnit = { true } }
+        assertEquals("Кино", tools.split("""{"action":"start"}""").getString("opened"))
     }
 
     @Test fun one_to_one_start_with_two_apps_opens_them_side_by_side() = runTest {
@@ -177,7 +220,7 @@ class AgentToolsSplitScreenTest {
         assertTrue(toolsWithSets().split("""{"action":"swap"}""").getString("error").contains("только открыть"))
         assertTrue(opened.isEmpty())
         assertEquals("Экран не разделился",
-            toolsWithSets(AppSetLauncher.Outcome.NOT_SPLIT).split("""{"action":"start"}""").getString("error"))
+            toolsWithSets(AppSetLauncher.Outcome.NOT_SPLIT).split("""{"action":"start","set":"1"}""").getString("error"))
     }
 
     // mirror / swap / change / exit when Idle → "сплит не запущен", no manager call.

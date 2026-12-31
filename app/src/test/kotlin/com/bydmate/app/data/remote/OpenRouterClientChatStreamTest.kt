@@ -172,4 +172,24 @@ class OpenRouterClientChatStreamTest {
         val elapsedMs = measureTimeMillis { job.cancelAndJoin() }
         assertTrue("cancellation took ${elapsedMs}ms, expected well under the 75s read timeout", elapsedMs < 5000)
     }
+
+    @Test
+    fun `parallel calls under one index stay apart and keep their signature`() = runTest {
+        fun call(id: String, args: String, extra: String = "") =
+            """data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"$id",$extra"function":{"name":"t_$id","arguments":"$args"}}]}}]}"""
+        val signed = """"extra_content":{"google":{"thought_signature":"SIG"}},"""
+        server.enqueue(
+            MockResponse().setHeader("Content-Type", "text/event-stream")
+                .setBody(call("a", "{}", signed) + "\n\n" + call("b", "{}") + "\n\ndata: [DONE]\n\n"),
+        )
+        val calls = client.chatStream("http://unused", "k", "m", JSONArray(), null) {}
+            .getOrThrow().getJSONArray("tool_calls")
+        assertEquals(2, calls.length())
+        assertEquals("t_a", calls.getJSONObject(0).getJSONObject("function").getString("name"))
+        assertEquals("{}", calls.getJSONObject(1).getJSONObject("function").getString("arguments"))
+        assertEquals(
+            "SIG",
+            calls.getJSONObject(0).getJSONObject("extra_content").getJSONObject("google").getString("thought_signature"),
+        )
+    }
 }

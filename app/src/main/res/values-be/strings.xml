@@ -1389,7 +1389,7 @@
     <string name="settings_asr_source_label">Мова і спосаб</string>
     <string name="settings_asr_source_offline">Руская, афлайн</string>
     <string name="settings_asr_source_google">Латышская і руская, праз Google</string>
-    <string name="settings_asr_source_no_key">Спачатку ўвядзіце ключ «Gemini · AI Studio» у раздзеле ключоў вышэй.</string>
+    <string name="settings_asr_source_no_key">Спачатку ўвядзіце ключ Google у раздзеле «Інтэграцыі» → «AI падключэнні».</string>
     <string name="settings_asr_source_hint">Праз Google запіс кожнай фразы, пакуль агент слухае, ідзе на серверы Google з вашым ключом. Агент адказвае на мове пытання. Латышскую Google лічыць эксперыментальнай, магчымы памылкі. Для адказаў па-латышску выберыце голас «Gemini · AI Studio»: лакальныя галасы чытаюць толькі па-руску. Калі Google не адказаў, фразу разбірае GigaAM, толькі па-руску.</string>
     <string name="asr_online_failed_quota">Распазнаванне праз Google: вычарпаны ліміт запытаў. Пакуль разумею толькі рускую.</string>
     <string name="asr_online_failed_key">Распазнаванне праз Google: ключ не прыняты. Пакуль разумею толькі рускую.</string>
@@ -1470,8 +1470,7 @@
 
     <!-- TTS: keys for online voices (Wave N) -->
     <string name="settings_tts_keys_header">Ключы для анлайн-галасоў</string>
-    <string name="settings_tts_keys_openrouter_hint">Ключ і мадэль бяруцца з раздзела «Інтэграцыі» → «AI падключэнні».</string>
-    <string name="settings_gemini_studio_key_hint">Бясплатны ключ: aistudio.google.com/apikey. У бясплатнага ўзроўню ёсць ліміт запытаў, а Google можа выкарыстоўваць тэксты адказаў для паляпшэння сваіх прадуктаў. З гэтым жа ключом агент шукае ў інтэрнэце, калі іншага пошуку няма.</string>
+    <string name="settings_tts_keys_openrouter_hint">Ключы Google і OpenRouter уводзяцца ў раздзеле «Інтэграцыі» → «AI падключэнні».</string>
     <string name="settings_minimax_provider_label">Правайдар</string>
     <string name="settings_minimax_provider_official">Афіцыйны</string>
     <string name="settings_minimax_provider_fal">fal.ai</string>
@@ -1519,7 +1518,7 @@
     <!-- Voice agent (Phase 1) -->
     <string name="agent_enable_title">Галасавы AI-агент</string>
     <string name="agent_enable_desc">Адказвае сваімі словамі на складаныя пытанні і каманды. Патрэбны ключ: задайце яго ў раздзеле «Інтэграцыі».</string>
-    <string name="agent_model_shared_caption">Ключ OpenRouter і мадэль для агента наладжваюцца ў раздзеле Інтэграцыі</string>
+    <string name="agent_model_shared_caption">Ключ і мадэль агента наладжваюцца ў раздзеле «Інтэграцыі».</string>
     <string name="agent_chat_open">Чат з агентам (адладка)</string>
     <string name="agent_test_model_button">Тэст мадэлі</string>
     <string name="agent_test_model_running">Праверка мадэлі...</string>
@@ -1533,6 +1532,27 @@
 
     <!-- Wave J: AI connections -->
     <string name="settings_ai_connections_header">AI падключэнні</string>
+    <string name="settings_gemini_key_hint">Ключ: aistudio.google.com/apikey. З ім праз Google запрацуюць распазнаванне маўлення, голас і агент, калі для яго няма іншага падключэння. Google атрымлівае запісы вашых фраз і тэкст размовы; у бясплатнага ўзроўню ёсць ліміт запытаў, і гэтыя даныя Google можа выкарыстоўваць для паляпшэння сваіх прадуктаў.</string>
+    <string name="settings_gemini_key_rejected">Google не прыняў ключ. Праверце яго або ўвядзіце новы.</string>
+    <string name="settings_roles_header">Што для чаго выкарыстоўваецца</string>
+    <string name="settings_role_asr_title">Распазнаванне маўлення</string>
+    <string name="settings_role_asr_desc">Ператварае маўленне ў тэкст</string>
+    <string name="settings_role_quick_title">Хуткія каманды</string>
+    <string name="settings_role_quick_desc">Вокны, клімат, камплекты: адразу, без мадэлі</string>
+    <string name="settings_role_quick_value">Слоўнік праграмы</string>
+    <string name="settings_role_agent_desc">Усё, чаго няма ў хуткіх камандах</string>
+    <string name="settings_role_search_desc">Калі агенту не хапае звестак</string>
+    <string name="settings_role_search_free">Exa, бясплатна з лімітам</string>
+    <string name="settings_role_voice_title">Голас</string>
+    <string name="settings_role_voice_desc">Агучвае адказы</string>
+    <string name="settings_role_off">Выключаны</string>
+    <string name="settings_role_offline_voice">Афлайн · %1$s</string>
+    <string name="settings_role_not_downloaded">%1$s (не спампавана)</string>
+    <string name="settings_role_other_google_model">Іншая мадэль Google…</string>
+    <string name="settings_other_connections_title">Іншыя падключэнні</string>
+    <string name="settings_other_connections_desc">OpenRouter, z.ai, сваё, Exa, рэзервовая мадэль</string>
+    <string name="settings_other_connections_show">Паказаць</string>
+    <string name="settings_other_connections_hide">Схаваць</string>
     <string name="settings_conn_custom_title">Сваё падключэнне</string>
     <string name="settings_conn_configured">Наладжана</string>
     <string name="settings_conn_api_key_label">API ключ</string>
@@ -1556,16 +1576,10 @@
     <string name="settings_preset_hint_nanogpt">Падпіска 8$ у месяц, аплата крыптой.</string>
     <string name="settings_preset_hint_deepseek" formatted="false">Аплата па факце, зніжка 50% ноччу па Маскве.</string>
     <string name="settings_preset_hint_mistral">Бясплатна з верыфікацыяй тэлефона.</string>
-    <string name="settings_models_header">Выбар мадэляў</string>
-    <string name="settings_model_primary">Асноўная мадэль</string>
     <string name="settings_model_fallback">Рэзервовая мадэль</string>
     <string name="settings_model_none">Няма</string>
     <string name="settings_models_hint">Рэзервовая мадэль уключаецца сама, калі асноўная не адказвае (пасля паўторнай спробы). У спісе толькі наладжаныя падключэнні.</string>
     <string name="settings_search_status_title">Пошук у інтэрнэце</string>
-    <string name="settings_search_source_exa">Exa</string>
-    <string name="settings_search_source_native">убудаваны пошук падключэння</string>
-    <string name="settings_search_source_none">недаступны</string>
-    <string name="settings_search_status_hint">Без ключа Exa агент выкарыстоўвае ўбудаваны пошук бягучага падключэння. Калі і ён недаступны, агент сумленна скажа, што пошук не працуе.</string>
     <string name="settings_section_service_title">Сэрвіс і даныя</string>
     <string name="settings_battery_capacity_desc">Выкарыстоўваецца для ацэнкі запасу ходу і кошту</string>
     <string name="settings_tariff_trip_desc">Якім тарыфам лічыць кошт паездак</string>

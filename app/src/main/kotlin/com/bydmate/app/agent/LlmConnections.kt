@@ -16,9 +16,10 @@ data class LlmConnection(
 )
 
 /**
- * Resolves the three connection slots (OpenRouter / z.ai / custom) from the settings
+ * Resolves the connection slots (OpenRouter / z.ai / custom / Google Gemini) from the settings
  * table. A connection is "configured" when every field it needs is non-blank; the
- * z.ai slot pins its model (free flash tier) so only the key is required.
+ * z.ai slot pins its model (free flash tier) so only the key is required. The Gemini slot
+ * uses the one Google AI Studio key the voice, the recognizer and the search already share.
  */
 @Singleton
 class LlmConnectionResolver @Inject constructor(
@@ -49,11 +50,21 @@ class LlmConnectionResolver @Inject constructor(
                 str(SettingsRepository.KEY_CUSTOM_EXTRA_JSON),
             )
         }
+        ID_GEMINI -> {
+            val key = str(SettingsRepository.KEY_GEMINI_TTS_KEY).trim()
+            if (key.isBlank()) null
+            else LlmConnection(
+                ID_GEMINI, "Google", GEMINI_BASE_URL, key,
+                str(SettingsRepository.KEY_GEMINI_AGENT_MODEL).ifBlank { GEMINI_MODEL },
+            )
+        }
         else -> null
     }
 
+    // Gemini comes last: a key entered long ago for the voice must not take the agent over
+    // from a connection the driver configured for it.
     suspend fun configured(): List<LlmConnection> =
-        listOf(ID_OPENROUTER, ID_ZAI, ID_CUSTOM).mapNotNull { get(it) }
+        listOf(ID_OPENROUTER, ID_ZAI, ID_CUSTOM, ID_GEMINI).mapNotNull { get(it) }
 
     /**
      * The chosen primary slot, or — when it is unset or not fully configured — the first
@@ -79,9 +90,13 @@ class LlmConnectionResolver @Inject constructor(
         const val ID_OPENROUTER = "openrouter"
         const val ID_ZAI = "zai"
         const val ID_CUSTOM = "custom"
+        const val ID_GEMINI = "gemini"
         const val OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
         const val ZAI_BASE_URL = "https://api.z.ai/api/paas/v4"
         const val ZAI_MODEL = "glm-4.7-flash"
+        const val GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+        /** The quickest of the current models: the driver waits for every answer. */
+        const val GEMINI_MODEL = "gemini-3.5-flash-lite"
         // Selector label when the user left the custom connection unnamed (agent UI is Russian-first).
         internal const val DEFAULT_CUSTOM_LABEL = "Своё"
     }

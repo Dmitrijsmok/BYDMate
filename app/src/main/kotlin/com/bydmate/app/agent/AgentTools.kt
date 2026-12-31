@@ -404,6 +404,11 @@ class AgentTools @Inject constructor(
 
     suspend fun schemas(includeAutomationTools: Boolean = true): JSONArray =
         agentToolSchemas(includeAutomationTools, ::enabledRuleNames, ::enumValueGuide)
+            .withAppSets(activeAppSets()?.sets?.value.orEmpty().map { it.name })
+
+    /** The app sets while they are the split in use: only one split works at a time. */
+    private fun activeAppSets(): AppSetStore? =
+        appSetStore?.takeIf { appSetsActive(legacyHeadUnit(), it.setsOn.value) }
 
     // runCatching swallows CancellationException (it is an Exception subtype), which would turn
     // a PTT-stop cancellation mid-suspend-call (e.g. ruleDao.getEnabled(), findByName()) into a
@@ -1882,13 +1887,22 @@ class AgentTools @Inject constructor(
     internal fun chosenNavigatorPackages(): List<String> = RouteNavigatorResolver.launchCandidates(
         RouteNavigatorResolver.choice(context), null, emptyList())
 
+    /** An app the name did not lead to, with the names there are: the model picks the one that was
+     *  meant. Apart from the error text, which may be read out to the driver. */
+    private suspend fun appNotResolved(error: Built.Error): String {
+        val labels = runCatchingCancellable { launcherAppsProvider() }.getOrNull().orEmpty()
+            .map { it.first }.distinct().sorted().take(MAX_APP_LABELS)
+        return JSONObject().put("error", error.message)
+            .apply { if (labels.isNotEmpty()) put("installed", JSONArray(labels)) }.toString()
+    }
+
     private suspend fun launchAppTool(args: JSONObject): String {
         val name = args.optString("name").trim()
         if (name.isEmpty()) return """{"error":"не указано название приложения"}"""
         // A settings screen by name opens through open_settings, not a launcher search (fork a6918f26).
         AliceAppCatalog.settingsSection(name)?.let { return openSettings(it) }
         val (label, pkg) = when (val r = resolveLauncherApp(name)) {
-            is Built.Error -> return JSONObject().put("error", r.message).toString()
+            is Built.Error -> return appNotResolved(r)
             is Built.Value -> r.value
         }
         val result = actionDispatcher.dispatch(
@@ -1903,7 +1917,7 @@ class AgentTools @Inject constructor(
         val name = args.optString("name").trim()
         if (name.isEmpty()) return """{"error":"не указано название приложения"}"""
         val (label, pkg) = when (val r = resolveLauncherApp(name)) {
-            is Built.Error -> return JSONObject().put("error", r.message).toString()
+            is Built.Error -> return appNotResolved(r)
             is Built.Value -> r.value
         }
         val result = actionDispatcher.dispatch(
@@ -2020,9 +2034,7 @@ class AgentTools @Inject constructor(
     // --- split_screen ---
 
     private suspend fun splitScreen(args: JSONObject): String {
-        // Only one split works at a time (appSetsActive).
-        val sets = appSetStore?.takeIf { appSetsActive(legacyHeadUnit(), it.setsOn.value) }
-        if (sets != null) return splitByAppSet(args, sets)
+        activeAppSets()?.let { return splitByAppSet(args, it) }
         if (!splitPrefs.isFeatureEnabled()) {
             return """{"error":"разделение экрана выключено в настройках"}"""
         }
@@ -2117,7 +2129,15 @@ class AgentTools @Inject constructor(
         }
         val launcher = appSetLauncher ?: return error("разделение экрана недоступно").toString()
         val apps = listOf("narrow_app", "wide_app").map { args.optString(it).trim() }.filter { it.isNotEmpty() }
-        val saved = savedSet(args.optString("set").trim(), apps, store)
+        val request = args.optString("set").trim()
+        // The model drops the number the driver said (on-car, 2026-12-31, twice): with several sets
+        // a call that names none is asked again instead of opening the first one.
+        if (request.isEmpty() && apps.isEmpty() && store.sets.value.size > 1) {
+            return error("не указан комплект. Повтори вызов с полем set: номер или название из просьбы водителя, " +
+                "а если он их не назвал, set=1")
+                .put("sets", JSONArray(store.sets.value.mapIndexed { i, set -> "${i + 1}: ${set.name}" })).toString()
+        }
+        val saved = savedSet(request, apps, store)
         val set = when {
             saved != null -> saved
             apps.isEmpty() ->
@@ -2660,6 +2680,8 @@ class AgentTools @Inject constructor(
     private fun round1(v: Double): Double = Math.round(v * 10.0) / 10.0
 
     companion object {
+        private const val MAX_APP_LABELS = 60
+
         /** The car's phonebook is not readable (field 1.1.6), so a name that is not in «Мои контакты»
          *  ends here; the text tells the driver where to add it. Keeps the "контакт не найден" code. */
         internal const val NOT_IN_MY_CONTACTS =

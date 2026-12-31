@@ -313,17 +313,29 @@ data class SettingsUiState(
     val customModelsError: String? = null,
     val showCustomModelPicker: Boolean = false,
     val customModelsLoading: Boolean = false,
+    /** The agent's model at Google, and the list its key offers. */
+    val geminiAgentModel: String = LlmConnectionResolver.GEMINI_MODEL,
+    val geminiModelList: List<String> = emptyList(),
+    val geminiModelsLoading: Boolean = false,
+    val showGeminiModelPicker: Boolean = false,
+    /** Google refused the saved key at the last check. */
+    val geminiKeyRejected: Boolean = false,
 
 ) {
     val openRouterConfigured: Boolean get() = openRouterApiKey.isNotBlank() && openRouterModel.isNotBlank()
     val zaiConfigured: Boolean get() = zaiApiKey.isNotBlank()
     val customConfigured: Boolean get() =
         customBaseUrl.isNotBlank() && customApiKey.isNotBlank() && customModel.isNotBlank()
-    val agentConnConfigured: Boolean get() = when (primaryConn.ifBlank { "openrouter" }) {
-        "zai" -> zaiConfigured
-        "custom" -> customConfigured
-        else -> openRouterConfigured
-    }
+    /** Configured connections, in the order [LlmConnectionResolver.configured] tries them. */
+    val configuredConns: List<String> get() = listOfNotNull(
+        LlmConnectionResolver.ID_OPENROUTER.takeIf { openRouterConfigured },
+        LlmConnectionResolver.ID_ZAI.takeIf { zaiConfigured },
+        LlmConnectionResolver.ID_CUSTOM.takeIf { customConfigured },
+        LlmConnectionResolver.ID_GEMINI.takeIf { geminiTtsKeySet },
+    )
+    /** The connection that really answers: the chosen one, or the first configured; null without any. */
+    val activeConn: String? get() = primaryConn.takeIf { it in configuredConns } ?: configuredConns.firstOrNull()
+    val agentConnConfigured: Boolean get() = activeConn != null
     /** The saved log can go to the user's own bot: a finished recording, none running, a bot bound (#324). */
     val canSendLogToTelegram: Boolean get() = lastLogPath != null && !isRecordingLogs && tgBackupBinding != null
     /** No bot bound: the saved log goes through the system share sheet instead (#380). */
@@ -620,6 +632,8 @@ class SettingsViewModel @Inject @Suppress("LongParameterList") constructor( // H
             val customApiKey = settingsRepository.getString(SettingsRepository.KEY_CUSTOM_API_KEY, "")
             val customModel = settingsRepository.getString(SettingsRepository.KEY_CUSTOM_MODEL, "")
             val customExtraJson = settingsRepository.getString(SettingsRepository.KEY_CUSTOM_EXTRA_JSON, "")
+            val geminiAgentModel = settingsRepository.getString(SettingsRepository.KEY_GEMINI_AGENT_MODEL, "")
+                .ifBlank { LlmConnectionResolver.GEMINI_MODEL }
             val primaryConn = settingsRepository.getString(SettingsRepository.KEY_AGENT_PRIMARY_CONN, "openrouter")
             val fallbackConn = settingsRepository.getString(SettingsRepository.KEY_AGENT_FALLBACK_CONN, "")
 
@@ -689,6 +703,7 @@ class SettingsViewModel @Inject @Suppress("LongParameterList") constructor( // H
                     customApiKey = customApiKey,
                     customModel = customModel,
                     customExtraJson = customExtraJson,
+                    geminiAgentModel = geminiAgentModel,
                     primaryConn = primaryConn,
                     fallbackConn = fallbackConn,
                 )
@@ -957,6 +972,41 @@ class SettingsViewModel @Inject @Suppress("LongParameterList") constructor( // H
         viewModelScope.launch { settingsRepository.setString(SettingsRepository.KEY_AGENT_PRIMARY_CONN, id) }
     }
 
+    /** Gives the agent to Google with [model]; the key is the one already saved. */
+    fun selectGeminiAgent(model: String) {
+        _uiState.update { it.copy(geminiAgentModel = model, showGeminiModelPicker = false) }
+        viewModelScope.launch { settingsRepository.setString(SettingsRepository.KEY_GEMINI_AGENT_MODEL, model) }
+        selectPrimaryConn(LlmConnectionResolver.ID_GEMINI)
+        if (!_uiState.value.agentEnabled) setAgentEnabled(true)
+    }
+
+    /** Opens the picker with the chat models Google offers to the saved key. */
+    fun loadGeminiModels() {
+        _uiState.update { it.copy(showGeminiModelPicker = true, geminiModelsLoading = true, geminiModelList = emptyList()) }
+        viewModelScope.launch {
+            val conn = llmConnectionResolver.get(LlmConnectionResolver.ID_GEMINI)
+            if (conn == null) {
+                hideGeminiModelPicker()
+                return@launch
+            }
+            openRouterClient.fetchModelsFromUrl(conn.baseUrl, conn.apiKey).onSuccess { ids ->
+                _uiState.update { it.copy(geminiModelList = geminiChatModels(ids), geminiModelsLoading = false) }
+            }.onFailure { t ->
+                _uiState.update {
+                    it.copy(
+                        showGeminiModelPicker = false, geminiModelsLoading = false,
+                        geminiKeyRejected = (t as? LlmHttpException)?.keyRejected == true,
+                        connTestResults = it.connTestResults + (LlmConnectionResolver.ID_GEMINI to networkErrorMessage(t)),
+                    )
+                }
+            }
+        }
+    }
+
+    fun hideGeminiModelPicker() {
+        _uiState.update { it.copy(showGeminiModelPicker = false) }
+    }
+
     fun selectFallbackConn(id: String) {
         _uiState.update { it.copy(fallbackConn = id) }
         viewModelScope.launch { settingsRepository.setString(SettingsRepository.KEY_AGENT_FALLBACK_CONN, id) }
@@ -972,6 +1022,7 @@ class SettingsViewModel @Inject @Suppress("LongParameterList") constructor( // H
         _uiState.update { it.copy(connTestRunning = connId) }
         viewModelScope.launch {
             val conn = runCatching { llmConnectionResolver.get(connId) }.getOrNull()
+            var keyRejected = false
             val text = if (conn == null) {
                 appStrings.get(R.string.settings_conn_not_configured)
             } else {
@@ -983,11 +1034,15 @@ class SettingsViewModel @Inject @Suppress("LongParameterList") constructor( // H
                 val elapsedSec = (SystemClock.elapsedRealtime() - start) / 1000.0
                 result.fold(
                     onSuccess = { appStrings.get(R.string.settings_conn_check_ok, elapsedSec) },
-                    onFailure = { networkErrorMessage(it) },
+                    onFailure = {
+                        keyRejected = (it as? LlmHttpException)?.keyRejected == true
+                        networkErrorMessage(it)
+                    },
                 )
             }
             _uiState.update {
-                it.copy(connTestRunning = null, connTestResults = it.connTestResults + (connId to text))
+                val rejected = if (connId == LlmConnectionResolver.ID_GEMINI) keyRejected else it.geminiKeyRejected
+                it.copy(geminiKeyRejected = rejected, connTestRunning = null, connTestResults = it.connTestResults + (connId to text))
             }
         }
     }
@@ -1002,7 +1057,12 @@ class SettingsViewModel @Inject @Suppress("LongParameterList") constructor( // H
             when (cur) {
                 is java.net.UnknownHostException -> return appStrings.get(R.string.settings_error_dns)
                 is java.net.SocketTimeoutException -> return appStrings.get(R.string.settings_error_timeout)
-                is LlmHttpException -> return appStrings.get(R.string.settings_error_with_message, "HTTP ${cur.code}")
+                // A wrong Google key is a plain 400; other providers keep the code the user can look up.
+                is LlmHttpException -> return if (cur.keyRejected && cur.code == HTTP_BAD_REQUEST) {
+                    appStrings.get(R.string.settings_gemini_key_rejected)
+                } else {
+                    appStrings.get(R.string.settings_error_with_message, "HTTP ${cur.code}")
+                }
             }
             cur = cur.cause
             depth++
@@ -1556,14 +1616,32 @@ class SettingsViewModel @Inject @Suppress("LongParameterList") constructor( // H
         }
     }
 
-    /** Persists the Google AI Studio key, under the same rules as [setMinimaxKey]. */
+    /**
+     * Persists the Google AI Studio key, under the same rules as [setMinimaxKey]. A new key is all
+     * the driver has to enter: recognition and an offline voice move to Google with it, and when the
+     * agent had no connection at all, it and its spoken replies are switched on.
+     */
     fun setGeminiTtsKey(key: String) {
         val trimmed = key.trim()
-        _uiState.update { it.copy(geminiTtsKeySet = trimmed.isNotBlank()) }
-        if (trimmed.isBlank() && _uiState.value.ttsSource == GeminiTtsBackend.ID) {
-            setTtsSource(TtsRouter.OFFLINE)
+        val before = _uiState.value
+        _uiState.update {
+            it.copy(
+                geminiTtsKeySet = trimmed.isNotBlank(),
+                geminiKeyRejected = false,
+                connTestResults = it.connTestResults - LlmConnectionResolver.ID_GEMINI,
+            )
         }
-        if (trimmed.isBlank()) setAsrSource(AsrSource.OFFLINE)
+        if (trimmed.isBlank()) {
+            if (before.ttsSource == GeminiTtsBackend.ID) setTtsSource(TtsRouter.OFFLINE)
+            setAsrSource(AsrSource.OFFLINE)
+        } else if (!before.geminiTtsKeySet) {
+            setAsrSource(AsrSource.GOOGLE)
+            if (before.ttsSource == TtsRouter.OFFLINE) setTtsSource(GeminiTtsBackend.ID)
+            if (before.activeConn == null) {
+                setAgentEnabled(true)
+                setTtsEnabled(true)
+            }
+        }
         viewModelScope.launch {
             settingsRepository.setString(SettingsRepository.KEY_GEMINI_TTS_KEY, trimmed)
         }
@@ -1827,6 +1905,7 @@ class SettingsViewModel @Inject @Suppress("LongParameterList") constructor( // H
             "Проверка связи. Вызови инструмент get_vehicle_state и ответь одним коротким " +
                 "предложением: какой заряд батареи."
         private const val MINIMAX_SOURCE = "minimax"
+        private const val HTTP_BAD_REQUEST = 400
         /** Telegram bind code: six digits. */
         private const val BIND_CODE_MIN = 100_000
         private const val BIND_CODE_SPAN = 900_000

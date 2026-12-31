@@ -628,4 +628,77 @@ class SettingsViewModelConnectionsTest {
         assertTrue("model list must be cleared on URL change", vm.uiState.value.customModelList.isEmpty())
         assertEquals(null, vm.uiState.value.customModelsError)
     }
+
+    @Test fun `the first Google key alone sets up recognition, the voice and the agent`() = runTest {
+        val vm = buildViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        vm.setGeminiTtsKey("gk")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals("google", state.asrSource)
+        assertEquals("gemini_studio", state.ttsSource)
+        assertEquals("gemini", state.activeConn)
+        assertTrue(state.agentEnabled && state.ttsEnabled)
+    }
+
+    @Test fun `a Google key leaves a configured agent and its switches alone`() = runTest {
+        val vm = buildViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+        vm.saveZaiApiKey("zk")
+        vm.selectPrimaryConn("zai")
+        vm.setGeminiTtsKey("gk")
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals("zai", vm.uiState.value.activeConn)
+        assertTrue(!vm.uiState.value.agentEnabled && !vm.uiState.value.ttsEnabled)
+
+        vm.selectGeminiAgent("gemini-3.8-flash")
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals("gemini", settingsDao.map[SettingsRepository.KEY_AGENT_PRIMARY_CONN])
+        assertEquals("gemini-3.8-flash", settingsDao.map[SettingsRepository.KEY_GEMINI_AGENT_MODEL])
+        assertTrue(vm.uiState.value.agentEnabled)
+    }
+
+    @Test fun `a key Google refuses is named on its card`() = runTest {
+        val vm = buildViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+        coEvery { llmConnectionResolver.get("gemini") } returns LlmConnection("gemini", "Google", "https://g", "bad", "m")
+        vm.setGeminiTtsKey("bad")
+        testDispatcher.scheduler.advanceUntilIdle()
+        coEvery { openRouterClient.chatRaw(any(), "bad", any(), any(), any(), any()) } returns
+            Result.failure(com.bydmate.app.data.remote.LlmHttpException(400, keyRejected = true))
+
+        vm.testConnection("gemini")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        assertTrue(vm.uiState.value.geminiKeyRejected)
+        assertEquals(
+            ctx.getString(com.bydmate.app.R.string.settings_gemini_key_rejected),
+            vm.uiState.value.connTestResults["gemini"],
+        )
+    }
+
+    @Test fun `the model list of Google opens in the picker, a failure shows on the card`() = runTest {
+        val vm = buildViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+        coEvery { llmConnectionResolver.get("gemini") } returns LlmConnection("gemini", "Google", "https://g", "gk", "m")
+        vm.setGeminiTtsKey("gk")
+        testDispatcher.scheduler.advanceUntilIdle()
+        coEvery { openRouterClient.fetchModelsFromUrl(any(), "gk") } returnsMany listOf(
+            Result.success(listOf("models/gemini-3.8-flash", "models/gemini-3.8-flash-tts")),
+            Result.failure(java.net.SocketTimeoutException()),
+        )
+
+        vm.loadGeminiModels()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(vm.uiState.value.showGeminiModelPicker)
+        assertEquals(listOf("gemini-3.8-flash"), vm.uiState.value.geminiModelList)
+
+        vm.loadGeminiModels()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(!vm.uiState.value.showGeminiModelPicker)
+        assertTrue(vm.uiState.value.connTestResults["gemini"] != null)
+    }
 }

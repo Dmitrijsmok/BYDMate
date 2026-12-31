@@ -1389,7 +1389,7 @@
     <string name="settings_asr_source_label">Język i sposób</string>
     <string name="settings_asr_source_offline">Rosyjski, offline</string>
     <string name="settings_asr_source_google">Łotewski i rosyjski, przez Google</string>
-    <string name="settings_asr_source_no_key">Najpierw wpisz klucz „Gemini · AI Studio” w sekcji kluczy powyżej.</string>
+    <string name="settings_asr_source_no_key">Najpierw wpisz klucz Google w sekcji „Integracje” → „Połączenia AI”.</string>
     <string name="settings_asr_source_hint">Przez Google nagranie każdej frazy, gdy agent słucha, trafia na serwery Google z Twoim kluczem. Agent odpowiada w języku pytania. Łotewski Google uznaje za eksperymentalny, możliwe są błędy. Do odpowiedzi po łotewsku wybierz głos „Gemini · AI Studio”: głosy lokalne czytają tylko po rosyjsku. Gdy Google nie odpowie, frazę rozpoznaje GigaAM, tylko po rosyjsku.</string>
     <string name="asr_online_failed_quota">Rozpoznawanie przez Google: wyczerpano limit żądań. Na razie rozumiem tylko rosyjski.</string>
     <string name="asr_online_failed_key">Rozpoznawanie przez Google: klucz odrzucony. Na razie rozumiem tylko rosyjski.</string>
@@ -1470,8 +1470,7 @@
 
     <!-- TTS: keys for online voices (Wave N) -->
     <string name="settings_tts_keys_header">Klucze do głosów online</string>
-    <string name="settings_tts_keys_openrouter_hint">Klucz i model brane są z sekcji „Integracje” → „Połączenia AI”.</string>
-    <string name="settings_gemini_studio_key_hint">Darmowy klucz: aistudio.google.com/apikey. Darmowy poziom ma limit żądań, a Google może używać tekstów odpowiedzi do ulepszania swoich produktów. Tym samym kluczem agent szuka w internecie, gdy nie ma innej wyszukiwarki.</string>
+    <string name="settings_tts_keys_openrouter_hint">Klucze Google i OpenRouter wpisuje się w sekcji „Integracje” → „Połączenia AI”.</string>
     <string name="settings_minimax_provider_label">Dostawca</string>
     <string name="settings_minimax_provider_official">Oficjalny</string>
     <string name="settings_minimax_provider_fal">fal.ai</string>
@@ -1519,7 +1518,7 @@
     <!-- Voice agent (Phase 1) -->
     <string name="agent_enable_title">Głosowy agent AI</string>
     <string name="agent_enable_desc">Odpowiada własnymi słowami na trudne pytania i komendy. Potrzebny klucz: ustaw go w sekcji „Integracje”.</string>
-    <string name="agent_model_shared_caption">Klucz OpenRouter i model dla agenta ustawia się w sekcji Integracje</string>
+    <string name="agent_model_shared_caption">Klucz i model agenta ustawia się w sekcji „Integracje”.</string>
     <string name="agent_chat_open">Czat z agentem (debug)</string>
     <string name="agent_test_model_button">Test modelu</string>
     <string name="agent_test_model_running">Sprawdzanie modelu...</string>
@@ -1533,6 +1532,27 @@
 
     <!-- Wave J: AI connections -->
     <string name="settings_ai_connections_header">Połączenia AI</string>
+    <string name="settings_gemini_key_hint">Klucz: aistudio.google.com/apikey. Z nim przez Google działają rozpoznawanie mowy, głos i agent, jeśli nie ma on innego połączenia. Google otrzymuje nagrania twoich fraz i tekst rozmowy; darmowy poziom ma limit żądań, a Google może używać tych danych do ulepszania swoich produktów.</string>
+    <string name="settings_gemini_key_rejected">Google nie przyjął klucza. Sprawdź go lub wpisz nowy.</string>
+    <string name="settings_roles_header">Co do czego służy</string>
+    <string name="settings_role_asr_title">Rozpoznawanie mowy</string>
+    <string name="settings_role_asr_desc">Zamienia mowę na tekst</string>
+    <string name="settings_role_quick_title">Szybkie komendy</string>
+    <string name="settings_role_quick_desc">Okna, klimatyzacja, zestawy: od razu, bez modelu</string>
+    <string name="settings_role_quick_value">Słownik aplikacji</string>
+    <string name="settings_role_agent_desc">Wszystko, czego nie ma w szybkich komendach</string>
+    <string name="settings_role_search_desc">Gdy agentowi brakuje informacji</string>
+    <string name="settings_role_search_free">Exa, bezpłatnie z limitem</string>
+    <string name="settings_role_voice_title">Głos</string>
+    <string name="settings_role_voice_desc">Czyta odpowiedzi</string>
+    <string name="settings_role_off">Wyłączony</string>
+    <string name="settings_role_offline_voice">Offline · %1$s</string>
+    <string name="settings_role_not_downloaded">%1$s (nie pobrano)</string>
+    <string name="settings_role_other_google_model">Inny model Google…</string>
+    <string name="settings_other_connections_title">Inne połączenia</string>
+    <string name="settings_other_connections_desc">OpenRouter, z.ai, własne, Exa, model zapasowy</string>
+    <string name="settings_other_connections_show">Pokaż</string>
+    <string name="settings_other_connections_hide">Ukryj</string>
     <string name="settings_conn_custom_title">Własne połączenie</string>
     <string name="settings_conn_configured">Skonfigurowane</string>
     <string name="settings_conn_api_key_label">Klucz API</string>
@@ -1556,16 +1576,10 @@
     <string name="settings_preset_hint_nanogpt">Abonament 8$ miesięcznie, płatność kryptowalutą.</string>
     <string name="settings_preset_hint_deepseek" formatted="false">Płatność za faktyczne zużycie, 50% taniej nocą czasu moskiewskiego.</string>
     <string name="settings_preset_hint_mistral">Bezpłatnie po weryfikacji telefonu.</string>
-    <string name="settings_models_header">Wybór modeli</string>
-    <string name="settings_model_primary">Model podstawowy</string>
     <string name="settings_model_fallback">Model zapasowy</string>
     <string name="settings_model_none">Brak</string>
     <string name="settings_models_hint">Model zapasowy włącza się sam, jeśli podstawowy nie odpowiada (po ponownej próbie). Na liście są tylko skonfigurowane połączenia.</string>
     <string name="settings_search_status_title">Wyszukiwanie w internecie</string>
-    <string name="settings_search_source_exa">Exa</string>
-    <string name="settings_search_source_native">wbudowane wyszukiwanie połączenia</string>
-    <string name="settings_search_source_none">niedostępne</string>
-    <string name="settings_search_status_hint">Bez klucza Exa agent używa wbudowanego wyszukiwania bieżącego połączenia. Jeśli i ono jest niedostępne, agent uczciwie powie, że wyszukiwanie nie działa.</string>
     <string name="settings_section_service_title">Serwis i dane</string>
     <string name="settings_battery_capacity_desc">Używana do szacowania zasięgu i kosztu</string>
     <string name="settings_tariff_trip_desc">Według jakiej taryfy liczyć koszt przejazdów</string>

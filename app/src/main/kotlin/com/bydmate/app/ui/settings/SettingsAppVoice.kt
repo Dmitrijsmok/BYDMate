@@ -476,17 +476,6 @@ internal fun VoiceSettingsContent(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Gemini · AI Studio", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            SettingHint(stringResource(R.string.settings_gemini_studio_key_hint))
-            OnlineTtsKeyField(keySet = state.geminiTtsKeySet, onSave = { viewModel.setGeminiTtsKey(it) })
-        }
-    }
-    Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = CardSurfaceElevated),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("MiniMax", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             val providerIds = listOf("official", "fal", "replicate")
             SettingChipRow(
@@ -1273,46 +1262,7 @@ internal fun ConnectionCard(
 }
 
 @Composable
-internal fun ModelSelectionCard(state: SettingsUiState, viewModel: SettingsViewModel) {
-    // Options: configured connections as id -> "label · model" pairs.
-    // stringResource is resolved OUTSIDE buildList (its lambda is not composable).
-    val customTitle = stringResource(R.string.settings_conn_custom_title)
-    val options = buildList {
-        if (state.openRouterConfigured) add("openrouter" to "OpenRouter · ${state.openRouterModelName.ifBlank { state.openRouterModel }}")
-        if (state.zaiConfigured) add("zai" to "z.ai · glm-4.7-flash")
-        if (state.customConfigured) add("custom" to "${state.customName.ifBlank { customTitle }} · ${state.customModel}")
-    }
-    Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = CardSurfaceElevated),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                stringResource(R.string.settings_models_header),
-                color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
-            )
-            ConnDropdown(
-                label = stringResource(R.string.settings_model_primary),
-                options = options,
-                selectedId = state.primaryConn.ifBlank { "openrouter" },
-                allowNone = false,
-                onSelect = { viewModel.selectPrimaryConn(it) },
-            )
-            ConnDropdown(
-                label = stringResource(R.string.settings_model_fallback),
-                options = options,
-                selectedId = state.fallbackConn,
-                allowNone = true,
-                onSelect = { viewModel.selectFallbackConn(it) },
-            )
-            SettingHint(stringResource(R.string.settings_models_hint))
-        }
-    }
-}
-
-@Composable
-private fun ConnDropdown(
+internal fun ConnDropdown(
     label: String,
     options: List<Pair<String, String>>,
     selectedId: String,
@@ -1343,32 +1293,6 @@ private fun ConnDropdown(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-internal fun SearchStatusCard(state: SettingsUiState) {
-    val searchOk = state.exaApiKey.isNotBlank() ||
-        (state.primaryConn.ifBlank { "openrouter" } != "custom" && state.agentConnConfigured)
-    val source = when {
-        state.exaApiKey.isNotBlank() -> stringResource(R.string.settings_search_source_exa)
-        state.primaryConn.ifBlank { "openrouter" } != "custom" && state.agentConnConfigured ->
-            stringResource(R.string.settings_search_source_native)
-        else -> stringResource(R.string.settings_search_source_none)
-    }
-    Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = CardSurfaceElevated),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            SettingStatusRow(
-                title = stringResource(R.string.settings_search_status_title),
-                description = source,
-                ok = searchOk,
-            )
-            SettingHint(stringResource(R.string.settings_search_status_hint))
         }
     }
 }

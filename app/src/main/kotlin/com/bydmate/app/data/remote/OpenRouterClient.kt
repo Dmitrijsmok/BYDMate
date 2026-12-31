@@ -9,6 +9,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import okio.BufferedSource
 import org.json.JSONArray
 import org.json.JSONObject
@@ -18,7 +19,22 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** HTTP-level failure from an OpenAI-compatible endpoint; [code] lets callers tell auth/limit/server errors apart. */
-class LlmHttpException(val code: Int) : IOException("LLM HTTP $code")
+class LlmHttpException(val code: Int, val keyRejected: Boolean = false) : IOException("LLM HTTP $code")
+
+/** Google answers a wrong key with HTTP 400, like a malformed request; only the text tells them apart. */
+private fun httpFailure(resp: Response): LlmHttpException {
+    val rejected = when (resp.code) {
+        HTTP_BAD_REQUEST -> runCatching { resp.body?.string() }.getOrNull().orEmpty()
+            .let { "valid API key" in it || "API key not valid" in it || "API_KEY_INVALID" in it }
+        HTTP_UNAUTHORIZED, HTTP_FORBIDDEN -> true
+        else -> false
+    }
+    return LlmHttpException(resp.code, rejected)
+}
+
+private const val HTTP_BAD_REQUEST = 400
+private const val HTTP_UNAUTHORIZED = 401
+private const val HTTP_FORBIDDEN = 403
 
 @Singleton
 class OpenRouterClient @Inject constructor(
@@ -50,7 +66,7 @@ class OpenRouterClient @Inject constructor(
                     .addHeader("Authorization", "Bearer $apiKey")
                     .build()
                 httpClient.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) throw LlmHttpException(response.code)
+                    if (!response.isSuccessful) throw httpFailure(response)
                     val body = response.body?.string().takeUnless { it.isNullOrBlank() }
                         ?: throw IOException("empty body")
                     val data = JSONObject(body).optJSONArray("data")
@@ -153,7 +169,7 @@ class OpenRouterClient @Inject constructor(
             val payload = buildPayload(modelId, messages, tools, stream = false, extras = extras)
             val request = buildRequest(baseUrl, apiKey, payload)
             httpClient.newCall(request).execute().use { resp ->
-                if (!resp.isSuccessful) throw LlmHttpException(resp.code)
+                if (!resp.isSuccessful) throw httpFailure(resp)
                 val bodyStr = resp.body?.string().takeUnless { it.isNullOrBlank() }
                     ?: throw IOException("LLM: empty body")
                 val choice = JSONObject(bodyStr).getJSONArray("choices").getJSONObject(0)
@@ -204,7 +220,7 @@ class OpenRouterClient @Inject constructor(
             }
             try {
                 call.execute().use { resp ->
-                    if (!resp.isSuccessful) throw LlmHttpException(resp.code)
+                    if (!resp.isSuccessful) throw httpFailure(resp)
                     val body = resp.body ?: throw IOException("LLM: empty body")
                     val isSse = body.contentType()?.subtype.orEmpty().contains("event-stream")
                     if (isSse) {
@@ -277,17 +293,26 @@ class OpenRouterClient @Inject constructor(
     }
 
     /** Tool calls arrive as fragments spread over chunks: merge them into [toolCalls] by index,
-     *  appending the argument pieces in arrival order. */
+     *  appending the argument pieces in arrival order. Gemini may give parallel calls the same
+     *  index, so a fragment with another id opens a call of its own. */
     private fun mergeToolCallFragments(fragments: JSONArray, toolCalls: MutableMap<Int, JSONObject>) {
         for (i in 0 until fragments.length()) {
             val fragment = fragments.getJSONObject(i)
-            val idx = fragment.optInt("index", i)
+            val index = fragment.optInt("index", i)
+            val id = fragment.optString("id")
+            val known = toolCalls[index]?.optString("id").orEmpty()
+            val another = id.isNotBlank() && known.isNotBlank() && id != known
+            val idx = when {
+                another -> toolCalls.entries.firstOrNull { it.value.optString("id") == id }?.key ?: (toolCalls.keys.max() + 1)
+                else -> index
+            }
             val slot = toolCalls.getOrPut(idx) {
                 JSONObject()
                     .put("type", "function")
                     .put("function", JSONObject().put("name", "").put("arguments", ""))
             }
-            fragment.optString("id").takeIf { it.isNotBlank() }?.let { slot.put("id", it) }
+            id.takeIf { it.isNotBlank() }?.let { slot.put("id", it) }
+            fragment.optJSONObject("extra_content")?.let { slot.put("extra_content", it) }
             fragment.optJSONObject("function")?.let { fn ->
                 val slotFn = slot.getJSONObject("function")
                 fn.optString("name").takeIf { it.isNotBlank() }?.let { slotFn.put("name", it) }
