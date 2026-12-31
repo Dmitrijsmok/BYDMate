@@ -154,7 +154,9 @@ class AgentToolsSplitScreenTest {
             assertTrue(args, tools.split(args).getBoolean("ok"))
         }
         assertEquals(List(4) { "set1" }, opened.map { it.id })
-        assertTrue(tools.split("""{"action":"start","set":"2"}""").getBoolean("ok"))
+        assertEquals("Музыка и навигация", tools.split("""{"action":"start"}""").getString("opened"))
+        assertEquals("set1", opened.removeAt(opened.lastIndex).id)
+        assertEquals("Кино", tools.split("""{"action":"start","set":"2"}""").getString("opened"))
         assertEquals("set2", opened.last().id)
         coVerify(exactly = 0) { splitMgr.start(any()) }
         coVerify(exactly = 0) { splitMgr.startLastPair() }
