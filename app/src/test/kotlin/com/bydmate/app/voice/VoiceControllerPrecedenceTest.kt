@@ -365,19 +365,22 @@ class VoiceControllerPrecedenceTest {
     @Test fun `open and the set name opens the set without the word split`() {
         val launcher = setLauncher()
         val apps: suspend (String) -> String? = { "ru.yandex.music".takeIf { _ -> it == "музыка и навигация" } }
-        listOf("Открой музыка и навигация", "открой музыку и навигацию").forEach { text ->
+        val said = listOf("Открой музыка и навигация", "открой музыку и навигацию", "открой музыки и навигации",
+            "Ieslēdz Yandex Mūziku un navigāciju")
+        said.forEach { text ->
             val r = rig(null, VoiceUserPhrases(), appSets = namedSets to launcher, split = SplitSetup(apps = apps))
             assertEquals(text, "appset:Музыка и навигация", r.say(text).command)
         }
-        coVerify(exactly = 2) { launcher.launch(match { it.id == "set1" }) }
+        coVerify(exactly = said.size) { launcher.launch(match { it.id == "set1" }) }
     }
 
     @Test fun `the split screen phrase with a number opens that set`() {
         val launcher = setLauncher()
-        val r = rig(null, VoiceUserPhrases(), appSets = namedSets to launcher)
-
-        assertEquals("appset:Видео", r.say("открой разделение экрана 2").command)
-        coVerify(exactly = 1) { launcher.launch(match { it.id == "set2" }) }
+        listOf("открой разделение экрана 2", "atvēra ekrāna sadalīšanu divi").forEach { text ->
+            val r = rig(null, VoiceUserPhrases(), appSets = namedSets to launcher)
+            assertEquals(text, "appset:Видео", r.say(text).command)
+        }
+        coVerify(exactly = 2) { launcher.launch(match { it.id == "set2" }) }
     }
 
     @Test fun `a number no set has is refused with the reason`() {

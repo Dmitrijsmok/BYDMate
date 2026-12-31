@@ -2127,7 +2127,9 @@ class AgentTools @Inject constructor(
                 is Built.Value -> built.value
             }
         }
-        return launcher.launch(set).failure?.let { error(it).toString() } ?: OK
+        launcher.launch(set).failure?.let { return error(it).toString() }
+        // The set that did open, so the agent never says «готово» about another one.
+        return JSONObject().put("ok", true).put("opened", set.name).toString()
     }
 
     private fun savedSet(request: String, apps: List<String>, store: AppSetStore): AppSet? = when {

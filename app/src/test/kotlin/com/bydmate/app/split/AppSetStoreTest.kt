@@ -141,10 +141,38 @@ class AppSetStoreTest {
         val s = musicFirst()
         assertEquals("set1", s.named("Открой музыка и навигация", exact = true)?.id)
         assertEquals("set1", s.named("включи музыка и навигация пожалуйста", exact = true)?.id)
-        assertNull(s.named("открой музыку и навигацию", exact = true))
-        assertEquals("set1", s.named("открой музыку и навигацию", exact = false)?.id)
+        assertNull(s.named("открой музыпа и навигация", exact = true))
+        assertEquals("set1", s.named("открой музыпа и навигация", exact = false)?.id)
         assertEquals("set1", s.named("otkroj muzyka i navigacija", exact = true)?.id)
         assertEquals("set1", s.named("atver muzyka i navigacija", exact = true)?.id)
+    }
+
+    @Test fun `a name of several words answers in any case and in Latvian`() {
+        listOf("Музыка и навигация", "Музыки и навигация").forEach { name ->
+            val s = store().apply {
+                upsert(AppSet("set1", "сплит приложения", "com.zhiliaoapp.musically", "com.waze"))
+                upsert(AppSet("set2", name, "ru.yandex.music", "com.waze"))
+            }
+            listOf("открой музыка и навигация", "открой музыки и навигации", "открой музыку и навигацию",
+                "включи яндекс музыку и навигацию", "Ieslēdz Yandex Mūziku un navigāciju", "atver mūziku un navigāciju",
+                "atvēra mūzikas un navigācijas", "otkroj muzyku i navigaciju").forEach {
+                assertEquals("$name: $it", "set2", s.named(it, exact = true)?.id)
+            }
+            listOf("открой комплект музыки и навигации", "открой разделение экрана музыки и навигации",
+                "сплит музыку и навигацию").forEach { assertEquals("$name: $it", "set2", s.resolve(it)?.id) }
+            assertEquals("set2", s.find("музыки и навигации", exact = true)?.id)
+            listOf("открой музыку", "включи яндекс музыку", "открой навигацию", "atver navigāciju",
+                "открой окна и люк").forEach { assertNull("$name: $it", s.named(it, exact = false)) }
+        }
+    }
+
+    @Test fun `two names that differ only in case are told apart by their letters`() {
+        val s = store().apply {
+            upsert(AppSet("set1", "музыка и карты", "pkg.a"))
+            upsert(AppSet("set2", "музыка и карта", "pkg.b"))
+        }
+        assertEquals("set2", s.named("открой музыка и карта", exact = true)?.id)
+        assertNull(s.named("открой музыку и карту", exact = true))
     }
 
     @Test fun `open plus another word finds no set`() {
@@ -161,7 +189,8 @@ class AppSetStoreTest {
         }
         listOf("открой разделение экрана 2", "открой разделение экрана два", "открой разделение экрана номер два",
             "открой второе разделение экрана", "открой комплект 2", "сплит два", "atver ekrāna sadalīšanu 2",
-            "atver otro komplektu").forEach {
+            "atver otro komplektu", "atvēra ekrāna sadalīšanu divi", "atver otrā ekrāna sadalīšanu",
+            "открой второго разделения экрана").forEach {
             assertEquals(it, "set2", s.resolve(it)?.id)
         }
         assertEquals("set1", s.resolve("atver ekrāna sadalīšanu")?.id)

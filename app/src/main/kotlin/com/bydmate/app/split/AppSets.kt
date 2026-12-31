@@ -117,7 +117,8 @@ class AppSetStore(private val prefs: SharedPreferences? = null) {
      *   the list; a number no set has opens nothing ([missingNumber]).
      * - «сплит <название>», «открой комплект <название>»: the set with that name. The name is
      *   compared by its letters, without spaces, and a slip of the recognizer is forgiven
-     *   ([nameDistanceLimit]): an invented word is written differently every time. With one set
+     *   ([nameDistanceLimit]): an invented word is written differently every time. A name of
+     *   several words answers in any case ([declined]). With one set
      *   saved, whatever follows «сплит» is that set, unless [oneSetTakesAny] is false (the words
      *   name an app, which the voice then puts into a split of its own).
      *
@@ -131,7 +132,8 @@ class AppSetStore(private val prefs: SharedPreferences? = null) {
             AppSetPhrase.First -> sets.first()
             is AppSetPhrase.Number -> closest(listOf(phrase.number.toString()), 0) ?: sets.getOrNull(phrase.number - 1)
             is AppSetPhrase.AfterHead ->
-                if (phrase.split && sets.size == 1 && oneSetTakesAny) sets.first() else closest(phrase.name)
+                if (phrase.split && sets.size == 1 && oneSetTakesAny) sets.first()
+                else declined(phrase.name) ?: closest(phrase.name)
             is AppSetPhrase.AfterVerb, null -> null
         }
     }
@@ -144,12 +146,13 @@ class AppSetStore(private val prefs: SharedPreferences? = null) {
 
     /**
      * «открой <название>» (also «включи», «запусти»): the set of that name. [exact] accepts only
-     * the name itself; without it a recognizer slip is forgiven, except in a name shorter than
-     * [MIN_FUZZY_CHARS] letters, where one letter makes another word.
+     * the name itself, a name of several words in any case ([declined]); without it a recognizer
+     * slip is forgiven, except in a name shorter than [MIN_FUZZY_CHARS] letters, where one letter
+     * makes another word.
      */
     fun named(transcript: String, exact: Boolean): AppSet? {
         val phrase = AppSetPhrase.of(transcript) as? AppSetPhrase.AfterVerb ?: return null
-        val sure = closest(phrase.name, 0)
+        val sure = closest(phrase.name, 0) ?: declined(phrase.name)
         if (exact || sure != null) return sure
         return closest(phrase.name)?.takeIf { key(it).length >= MIN_FUZZY_CHARS }
     }
@@ -159,9 +162,16 @@ class AppSetStore(private val prefs: SharedPreferences? = null) {
     fun find(request: String, exact: Boolean = false): AppSet? {
         val words = AppSetPhrase.words(request)
         if (words.isEmpty()) return defaultSet()
-        closest(words, 0)?.let { return it }
+        (closest(words, 0) ?: declined(words))?.let { return it }
         if (exact) return null
         return resolve(request, oneSetTakesAny = false) ?: resolve("сплит $request", oneSetTakesAny = false)
+    }
+
+    /** The one set whose name is [name] in another case or in Latvian: «музыки и навигации»,
+     *  «mūziku un navigāciju» for «Музыка и навигация» ([AppSetPhrase.stems]). */
+    private fun declined(name: List<String>): AppSet? {
+        val stems = AppSetPhrase.stems(name).ifEmpty { return null }
+        return _sets.value.filter { AppSetPhrase.stems(AppSetPhrase.words(it.name)) == stems }.singleOrNull()
     }
 
     private fun key(set: AppSet): String = AppSetPhrase.words(set.name).joinToString("")

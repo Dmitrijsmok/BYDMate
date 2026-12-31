@@ -443,7 +443,9 @@ internal suspend fun agentToolSchemas(
                 .put("description", "Для action=start: приложение в широкой панели (2/3)"))
             .put("set", JSONObject().put("type", "string")
                 .put("description", "Для action=start при способе «Пополам 1:1»: название или номер " +
-                    "сохранённого комплекта; без set и без приложений откроется первый комплект"))
+                    "сохранённого комплекта. Если в просьбе есть номер («второе», «divi») или название, " +
+                    "передай его обязательно; без set и без приложений откроется первый комплект. " +
+                    "В ответе opened — что открылось, назови его"))
             .put("side", JSONObject().put("type", "string")
                 .put("enum", JSONArray(listOf("left", "right")))
                 .put("description", "Для action=start: сторона узкой панели (по умолчанию right). " +

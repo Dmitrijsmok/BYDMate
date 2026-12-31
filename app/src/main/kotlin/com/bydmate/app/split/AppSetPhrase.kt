@@ -30,6 +30,7 @@ internal sealed interface AppSetPhrase {
         private val VERBS = folded(
             "включи", "включить", "открой", "открыть", "откройте", "запусти", "запустить",
             "atver", "atvērt", "atveriet", "ieslēdz", "palaid", "palaist",
+            "atvēra", // what Google writes down for «atver» (on-car, 2026-12-31)
         ).flatten().toSet()
 
         private val HEADS = folded(
@@ -39,23 +40,41 @@ internal sealed interface AppSetPhrase {
         )
 
         /** Too general to name a set without a verb before them. */
-        private val VERB_HEADS = folded("разделение", "комплект", "komplektu")
+        private val VERB_HEADS = folded("разделение", "комплект", "комплекта", "komplektu", "komplekta")
 
         private val NUMBER_WORDS = folded("номер", "под номером", "numur", "numuru", "ar numuru")
 
         private val ORDINALS: Map<String, Int> = listOf(
-            "первый первое первую первая pirmo pirmais",
-            "второй второе вторую вторая otro otrais",
-            "третий третье третью третья trešo trešais",
-            "четвертый четвертое четвертую четвертая ceturto ceturtais",
-            "пятый пятое пятую пятая piekto piektais",
-            "шестой шестое шестую шестая sesto sestais",
-            "седьмой седьмое седьмую седьмая septīto septītais",
-            "восьмой восьмое восьмую восьмая astoto astotais",
+            "первый первое первую первая первого pirmo pirmais pirmā",
+            "второй второе вторую вторая второго otro otrais otrā",
+            "третий третье третью третья третьего trešo trešais trešā",
+            "четвертый четвертое четвертую четвертая четвертого ceturto ceturtais ceturtā",
+            "пятый пятое пятую пятая пятого piekto piektais piektā",
+            "шестой шестое шестую шестая шестого sesto sestais sestā",
+            "седьмой седьмое седьмую седьмая седьмого septīto septītais septītā",
+            "восьмой восьмое восьмую восьмая восьмого astoto astotais astotā",
         ).flatMapIndexed { i, forms -> folded(forms).single().map { it to i + 1 } }.toMap()
 
         /** The words of [text] a set name is compared by. */
         fun words(text: String): List<String> = VoiceNormalizer.tokens(text).filterNot { it in VoicePhrase.FILLERS }
+
+        /** Words that do not tell one name from another: «и» and «un» are the same joint, and the
+         *  driver says «яндекс музыку» of a set named «музыка». */
+        private val JOINTS = folded("и", "un", "яндекс", "yandex").flatten().toSet()
+
+        /** Case endings, Russian and Latvian, as [RussianTranslit.fold] writes them. */
+        private val ENDING = Regex("(ami|am|ah|em|av|as|es|is|[aeiu]+)$")
+        private const val MIN_STEM = 4
+
+        /**
+         * [name] without case endings and joints: «музыки и навигации», «музыку и навигацию» and
+         * «mūziku un navigāciju» are one name. Empty for a name of fewer than two such words: a
+         * single one («музыку», «навигацию») is an app or a command far more often than a set.
+         */
+        fun stems(name: List<String>): List<String> =
+            name.map(RussianTranslit::fold).filterNot { it in JOINTS }
+                .map { word -> word.replace(ENDING, "").takeIf { it.length >= MIN_STEM } ?: word }
+                .takeIf { it.size > 1 }.orEmpty()
 
         fun of(transcript: String): AppSetPhrase? {
             val heard = words(transcript)
